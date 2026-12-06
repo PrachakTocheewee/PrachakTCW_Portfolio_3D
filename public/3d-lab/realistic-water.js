@@ -44,7 +44,7 @@ export function buildKoiSchool(parent,p,quality){
  for(let i=0;i<6;i++){
   const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
   const positions=[],colors=[],indices=[],base=new T.Color(baseHex),patch=new T.Color(patchHex),dark=new T.Color(0x29353a);
-  for(let j=0;j<=segments;j++){const u=j/segments,x=-.44+.87*u,r=.155*Math.pow(Math.sin(Math.PI*u),.72)*(.60+.52*u);
+  for(let j=0;j<=segments;j++){const u=j/segments,x=-.44+.87*u,r=.155*Math.pow(Math.sin(Math.PI*u),.72)*(.60+.52*u)+.022*Math.pow(1-u,8);
    for(let k=0;k<=rings;k++){const a=k/rings*Math.PI*2,y=Math.cos(a)*r*.84,z=Math.sin(a)*r;positions.push(x,y,z);
     const n=Math.sin(x*21+i*1.7+Math.sin(a*3)*1.5)+.52*Math.cos(x*39-a*2+i),c=base.clone().lerp(patch,T.MathUtils.smoothstep(n,.12,.65)*T.MathUtils.smoothstep(y,-.08,.025));
     if(i===1&&n<-.95&&y>0)c.lerp(dark,.85);if(i===3)c.copy(base).lerp(patch,1-T.MathUtils.smoothstep(y,-.10,-.035));
@@ -69,6 +69,14 @@ export function buildKoiSchool(parent,p,quality){
   const finMat=new T.MeshPhysicalMaterial({color:baseHex,side:T.DoubleSide,transparent:true,opacity:.84,roughness:.5,depthWrite:false});
   const tail=new T.Group();tail.position.x=-.44;g.add(tail);const tailShape=new T.Shape();tailShape.moveTo(0,0);tailShape.quadraticCurveTo(-.14,.065,-.32,.16);tailShape.quadraticCurveTo(-.23,.025,-.20,0);tailShape.quadraticCurveTo(-.23,-.025,-.32,-.16);tailShape.quadraticCurveTo(-.14,-.065,0,0);const tailMesh=new T.Mesh(new T.ShapeGeometry(tailShape,16),finMat);tailMesh.scale.x=i===4?1.5:1;tail.add(tailMesh);
   const fins=[];for(const sign of [-1,1]){const f=new T.Group();f.position.set(.065,-.035,sign*.105);g.add(f);const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.05,.17,-.27,.22);sh.quadraticCurveTo(-.18,.04,0,0);const m=new T.Mesh(new T.ShapeGeometry(sh,12),finMat);m.rotation.x=sign*Math.PI/2;m.scale.setScalar(i===4?1.45:1);f.add(m);fins.push({f,sign});const eye=new T.Mesh(new T.SphereGeometry(.016,10,8),new T.MeshStandardMaterial({color:0x172326,roughness:.2}));eye.position.set(.32,.035,sign*.072);g.add(eye)}
+  // Small paired barbels and a recessed mouth give the koi a recognisable head.
+  const mouthMat=new T.MeshStandardMaterial({color:0x59483e,roughness:.72});
+  const mouth=new T.Mesh(new T.SphereGeometry(1,12,8),mouthMat);mouth.position.set(.416,-.022,0);mouth.scale.set(.018,.013,.039);g.add(mouth);
+  const barbelMat=new T.MeshStandardMaterial({color:baseHex,roughness:.65});
+  for(const sign of [-1,1]){
+   const curve=new T.QuadraticBezierCurve3(new T.Vector3(.386,-.023,sign*.043),new T.Vector3(.414,-.042,sign*.063),new T.Vector3(.385,-.064,sign*.079));
+   g.add(new T.Mesh(new T.TubeGeometry(curve,quality==='Low'?5:9,.004,5,false),barbelMat));
+  }
   const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
   fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,phase:i*Math.PI/3});
  }
