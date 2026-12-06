@@ -12,6 +12,7 @@ export function buildGardenBorders(parent,p,quality,stone){
  const routes=gardenRoutes(p),group=new T.Group();group.name='Connected stone paths and mixed botanical borders';parent.add(group);
  let seed=2841;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const rocks=[],moss=[],stems=[],leaves=[],petals=[],hearts=[],lavender=[],seedheads=[],ferns=[],grasses=[],pappus=[];
+ const shrubLeaves=[],shrubBranches=[];
  const land=(x,z)=>((x-p[0])/(p[2]+.24))**2+((z-p[1])/(p[3]+.24))**2>1;
  const item=(x,y,z,sx,sy,sz,c,ry=0)=>({p:[x,y,z],s:[sx,sy,sz],r:[0,ry,0],c});
  // Reusable irregular bevelled slabs instead of identical rectangular tiles.
@@ -38,7 +39,23 @@ export function buildGardenBorders(parent,p,quality,stone){
  if(i%3===0){const size=.35+rnd()*.48;for(let j=0;j<7;j++){const scale=size*(.65+rnd()*.45);ferns.push(item(x,.015,z,scale,scale,scale,[0x355a29,0x547d38,0x72934c][j%3],j*2.399+rnd()*.4))}}
  else for(let j=0;j<12;j++){const a=rnd()*6.28,r=Math.sqrt(rnd())*.24,h=.13+rnd()*.34;grasses.push(item(x+Math.cos(a)*r,.01,z+Math.sin(a)*r,h*.7,h,h,[0x526b32,0x82934b,0x647f3b][j%3],a))}
  }
- const foliageMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,side:T.DoubleSide});if(ferns.length)batch(group,fernGeo,foliageMat,ferns);if(grasses.length)batch(group,blade,foliageMat,grasses);if(pappus.length)batch(group,new T.CylinderGeometry(.5,1,1,3),plantMat,pappus);
+ // Layered low woodland shrubs, with visible woody stems and pointed evergreen leaves.
+ const shrubCount=quality==='Low'?12:quality==='Medium'?24:40;
+ for(let i=0;i<shrubCount;i++){
+  const line=routes[i%routes.length],b=line[Math.floor(rnd()*line.length)],a=rnd()*6.283,d=1.65+rnd()*1.4,x=b.x+Math.cos(a)*d,z=b.y+Math.sin(a)*d;
+  if(!land(x,z)||routeDistance(x,z,routes)<1.5||Math.abs(x)>13||Math.abs(z)>12)continue;
+  const h=.35+rnd()*.45,r=.25+rnd()*.18;
+  for(let j=0;j<7;j++){
+   const az=j*2.39996,tip=new T.Vector3(x+Math.cos(az)*r,h*(.55+rnd()*.45),z+Math.sin(az)*r),base=new T.Vector3(x,.025,z),delta=tip.clone().sub(base),e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize()));
+   shrubBranches.push({p:base.clone().lerp(tip,.5).toArray(),s:[.009,delta.length(),.009],r:[e.x,e.y,e.z],c:0x66543a});
+   for(let k=0;k<(quality==='High'?22:12);k++){
+    const t=.4+rnd()*.6,phi=rnd()*6.283,rr=Math.sqrt(rnd())*.15,pos=base.clone().lerp(tip,t);
+    shrubLeaves.push({p:[pos.x+Math.cos(phi)*rr,pos.y+(rnd()-.5)*.13,pos.z+Math.sin(phi)*rr],s:[.065+rnd()*.045,.11+rnd()*.06,.09],r:[(rnd()-.5)*1.8,phi,rnd()*2-1],c:[0x35582c,0x53763a,0x71964b,0x8ca35a][Math.floor(rnd()*4)]});
+   }
+  }
+ }
+ const shrubGeo=new T.BufferGeometry();shrubGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.35,.30,0,-.38,.62,0,0,1,-.12,.38,.62,0,.35,.30,0,0,.48,.12],3));shrubGeo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);shrubGeo.computeVertexNormals();
+ const foliageMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,side:T.DoubleSide});if(shrubLeaves.length){batch(group,shrubGeo,foliageMat,shrubLeaves).castShadow=quality!=='Low';batch(group,new T.CylinderGeometry(.5,1,1,5),plantMat,shrubBranches)}else shrubGeo.dispose();if(ferns.length)batch(group,fernGeo,foliageMat,ferns);if(grasses.length)batch(group,blade,foliageMat,grasses);if(pappus.length)batch(group,new T.CylinderGeometry(.5,1,1,3),plantMat,pappus);
  // Curved petal geometry with a raised midrib, rather than ellipsoid beads.
  const petalGeo=new T.BufferGeometry();petalGeo.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,-.5,.09,-.75,.45,.12,-1,1,.26,-.55,1,.26,.55,.45,.12,1,-.5,.09,.75,0,.22,0],3));petalGeo.setIndex([0,1,7,1,2,7,2,3,7,3,4,7,4,5,7,5,6,7,6,0,7]);petalGeo.computeVertexNormals();
  batch(group,new T.IcosahedronGeometry(1,1),plantMat,moss);batch(group,new T.CylinderGeometry(1,1,1,5),plantMat,stems);const ellipsoid=new T.SphereGeometry(1,8,5);batch(group,ellipsoid,plantMat,leaves);batch(group,petalGeo,foliageMat,petals);batch(group,ellipsoid,plantMat,hearts);batch(group,ellipsoid,plantMat,lavender);batch(group,new T.IcosahedronGeometry(1,2),plantMat,seedheads);
