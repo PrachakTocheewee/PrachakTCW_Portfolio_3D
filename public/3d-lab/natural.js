@@ -112,7 +112,7 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  const foliageMat=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.82});instance(leaf('sakura'),foliageMat,shrubs,parent,true);
  const reedShape=new T.Shape();reedShape.moveTo(-.05,0);reedShape.quadraticCurveTo(-.025,.65,.23,1);reedShape.quadraticCurveTo(.07,.4,.05,0);reedShape.closePath();instance(new T.ShapeGeometry(reedShape,7),foliageMat,reeds,parent);
  // A layered woodland of actual tapered branches and bent leaf geometry, not solid polyhedral crowns.
- const limbs=[],nearLeaves=[],farLeaves=[],twigs=[];
+ const limbs=[],nearLeaves=Array.from({length:5},()=>[]),farLeaves=Array.from({length:5},()=>[]);const species=[{name:'Japanese red pine',width:.31,base:.30,fall:.18,color:[0x344c2e,0x4b6738,0x67854a],scale:.78},{name:'Japanese cedar',width:.18,base:.16,fall:.82,color:[0x284b36,0x3d6443,0x507b4d],scale:.74},{name:'Japanese oak',width:.38,base:.42,fall:.34,color:[0x38512c,0x58763e,0x78984f],scale:1.3},{name:'Japanese beech',width:.32,base:.38,fall:.43,color:[0x557042,0x76934e,0x9baa65],scale:1.12},{name:'Japanese maple',width:.29,base:.34,fall:.30,color:[0x486637,0x6e843f,0x9c8c49],scale:1.05}];
  const woodlandPalette=[0x293f23,0x3b582a,0x4d6e32,0x60833a,0x81964d,0xa0af64,0x35523a,0x6b8854];
  const barkMap=tex(0x6b6049,'bark');barkMap.repeat.set(2,3);
  const woodMat=new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.045,roughness:1});
@@ -123,11 +123,11 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
   const start=origin.clone(),mid=origin.clone().add(lean.clone().multiplyScalar(.28)).add(V(0,h*.46,0)),top=origin.clone().add(lean).add(V(0,h*.91,0));
   const radius=h*(.027+rand()*.013),barkColor=[0xffffff,0xc5b9a4,0xddd0ba,0xbaa88d][index%4];
   addLimb(start,mid,radius,barkColor);addLimb(mid,top,radius*.66,barkColor);
-  const tierCount=near?10:7,crownKind=index%3,leafCount=near?(quality==='High'?220:quality==='Medium'?125:70):(quality==='High'?94:55),out=near?nearLeaves:farLeaves;
+  const speciesId=index%species.length,sp=species[speciesId],tierCount=near?10:7,leafCount=near?(quality==='High'?220:quality==='Medium'?125:70):(quality==='High'?94:55),out=(near?nearLeaves:farLeaves)[speciesId];
   for(let k=0;k<tierCount;k++){
    const t=k/(tierCount-1),az=k*2.39996+index*.63+rand()*.28;
-   const node=mid.clone().lerp(top,t*.89);
-   const spread=h*(crownKind===0?.27:crownKind===1?.34:.21)*(1-.58*t)*(.8+rand()*.42);
+   const node=origin.clone().lerp(top,sp.base+(1-sp.base)*t*.92);
+   const spread=h*sp.width*(1-sp.fall*t)*(.8+rand()*.42);
    const elbow=node.clone().add(V(Math.cos(az)*spread*.58,h*(.055+rand()*.07),Math.sin(az)*spread*.58));
    addLimb(node,elbow,radius*(.35-.16*t),barkColor);
    for(let j=0;j<3;j++){
@@ -137,20 +137,19 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
     for(let l=0;l<n;l++){
      const v=rand()*2-1,phi=rand()*Math.PI*2,rr=Math.cbrt(rand())*clumpRadius,hor=Math.sqrt(Math.max(0,1-v*v))*rr;
      const center=elbow.clone().lerp(tip,.54+rand()*.45),px=center.x+Math.cos(phi)*hor,py=center.y+v*rr*.72,pz=center.z+Math.sin(phi)*hor;
-     const size=h*(near?.022:.035)*(.75+rand()*.95),paletteIndex=(index*3+k+Math.floor(rand()*4))%woodlandPalette.length;
-     out.push({p:[px,py,pz],s:[size*(.70+rand()*.45),size*(.9+rand()*.65),size],r:[(rand()-.5)*2.7,rand()*Math.PI*2,rand()*Math.PI*2],c:woodlandPalette[paletteIndex]});
+     const size=h*(near?.022:.035)*sp.scale*(.75+rand()*.95),paletteIndex=Math.floor(rand()*sp.color.length);
+     out.push({p:[px,py,pz],s:[size*(.70+rand()*.45),size*(.9+rand()*.65),size],r:[(rand()-.5)*2.7,rand()*Math.PI*2,rand()*Math.PI*2],c:sp.color[paletteIndex]});
     }
    }
   }
  }
  // Two irregular depth layers. Keep the four feature trees and walking routes clear.
  const nearN=quality==='Low'?8:quality==='High'?21:14,farN=quality==='Low'?24:quality==='High'?56:38;
- for(let i=0;i<nearN;i++){const a=(i+.18+rand()*.32)/nearN*6.283,x=Math.cos(a)*(16.2+rand()*2.9),z=Math.sin(a)*(15.3+rand()*3.2);woodlandTree(x,z,4.6+rand()*4.2,true,i)}
+ for(let i=0;i<nearN;i++){const a=(i+.18+rand()*.32)/nearN*6.283,x=Math.cos(a)*(16.2+rand()*2.9),z=Math.sin(a)*(15.3+rand()*3.2);woodlandTree(x,z,(i%5===1?6.4:4.6)+rand()*4.2,true,i)}
  for(let i=0;i<farN;i++){const a=(i+rand()*.72)/farN*6.283,d=23+rand()*13;woodlandTree(Math.cos(a)*d,Math.sin(a)*d,4.1+rand()*5.1,false,i+nearN)}
  // A small curved lanceolate leaf with a raised midrib; instanced for low draw-call cost.
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.25,.24,.035,-.34,.55,.015,-.21,.82,-.045,0,1,-.12,.21,.82,-.045,.34,.55,.015,.25,.24,.035,0,.47,.12],3));leafGeo.setIndex([0,1,8,1,2,8,2,3,8,3,4,8,4,5,8,5,6,8,6,7,8,7,0,8]);leafGeo.computeVertexNormals();
  const leafMat=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.79,emissive:0x17200d,emissiveIntensity:.12});
- const nearBatch=instance(leafGeo,leafMat,nearLeaves,parent,quality!=='Low');nearBatch.name='Woodland · near individual leaves';
- const farBatch=instance(leafGeo,leafMat,farLeaves,parent,false);farBatch.name='Woodland · distant individual leaves';
+ const needle=new T.BufferGeometry();const needlePos=[],needleIndex=[];for(let j=0;j<5;j++){const a=j*1.256,base=needlePos.length/3;needlePos.push(0,0,0,Math.cos(a)*.035,.32,Math.sin(a)*.035,Math.cos(a)*.21,1,Math.sin(a)*.21);needleIndex.push(base,base+1,base+2)}needle.setAttribute('position',new T.Float32BufferAttribute(needlePos,3));needle.setIndex(needleIndex);needle.computeVertexNormals();const broad=leafGeo.clone();broad.scale(1.45,1,1);const geos=[needle,needle,broad,leafGeo,leaf('maple')];for(let i=0;i<species.length;i++){if(nearLeaves[i].length){const batch=instance(geos[i],leafMat,nearLeaves[i],parent,quality!=='Low');batch.name=species[i].name+' · near';}if(farLeaves[i].length){const batch=instance(geos[i],leafMat,farLeaves[i],parent,false);batch.name=species[i].name+' · distant';}}
  const trunks=instance(new T.CylinderGeometry(.46,1,1,7),woodMat,limbs,parent,true);trunks.name='Woodland · tapered trunks and branches';
 }
