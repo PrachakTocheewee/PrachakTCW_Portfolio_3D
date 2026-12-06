@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {pathGeometry,stoneRows,flagstoneOutline} from '../src/gardenPath.js';
+for(const w of [252,350,768,1728,3456])test('path geometry stays within its garden frame at '+w,()=>{const g=pathGeometry(w,520);assert.equal(g.center(0),w/2);assert.ok(Math.abs(g.start/w-72/860)<1e-10&&g.mid>w*.08&&g.mid<w*.12);assert.equal(g.half(0)*2,g.start);assert.ok(Math.abs(g.center(1)-w/2)<1e-8);assert.ok(g.end<g.h);for(const s of stoneRows(w,520)){assert.ok(s.width>0&&s.height>0&&s.x>=0&&s.x+s.width<=w&&s.y>=0&&s.y+s.height<=g.end)}});
+
+test('wider path preserves centered pond connector and scales proportionally on mobile and desktop',()=>{for(const w of [252,350,768,1728,3456]){const g=pathGeometry(w,520);assert.equal(g.start,w*72/860);assert.equal(g.mid,g.start*1.16);assert.ok(g.mid>=g.start);assert.equal(g.center(0),w/2)}});
+test('flagstones have stable, varied rounded outlines',()=>{const a=flagstoneOutline(36,18,0),b=flagstoneOutline(36,18,1);assert.notEqual(a,b);assert.equal(a,flagstoneOutline(36,18,0));assert.ok(a.startsWith('M')&&a.endsWith('Z')&&a.includes('Q'));assert.ok(!a.includes('NaN'))});
+
+test('paver rows stagger the central joint instead of forming a straight seam',()=>{const rows=stoneRows(1200,460);const offsets=rows.filter((_,i)=>i%2===0).map(s=>s.x+s.width);assert.ok(Math.max(...offsets)-Math.min(...offsets)>12)});
