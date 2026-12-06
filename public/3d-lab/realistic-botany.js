@@ -74,10 +74,25 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
  if(sakura){for(let k=0;k<5;k++){const a=k*6.283/5,b=positions.length/3;for(const [r,w,y] of [[0,0,0],[.48,-.36,.05],[.94,-.29,.13],[1.03,0,.09],[.94,.29,.13],[.48,.36,.05],[.61,0,.22]])positions.push(Math.cos(a)*r-Math.sin(a)*w,y,Math.sin(a)*r+Math.cos(a)*w);for(let j=0;j<6;j++)indices.push(b+j,b+(j+1)%6,b+6)}}
  else{const outline=kind==='ginkgo'?[[0,0],[-.6,.55],[-.9,.85],[-.55,1.12],[-.12,1.16],[0,1.02],[.12,1.16],[.55,1.12],[.9,.85],[.6,.55]]:[[0,0],[-.25,.32],[-.82,.42],[-.42,.57],[-.66,.95],[-.22,.78],[0,1.35],[.22,.78],[.66,.95],[.42,.57],[.82,.42],[.25,.32]];for(const [a,b] of outline)positions.push(a,.07*Math.abs(a),b);const c=positions.length/3;positions.push(0,.13,.52);for(let j=0;j<c;j++)indices.push(j,(j+1)%c,c)}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
- const leafMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide,emissive:sakura?0x46202a:0x17270c,emissiveIntensity:.12});
+ // UVs follow the leaf fan or each individual petal, with a procedural vein/relief map.
+ const uv=[];for(let i=0;i<positions.length;i+=3){if(sakura){const j=(i/3)%7;uv.push(...[[.5,0],[.12,.48],[.18,.94],[.5,1],[.82,.94],[.88,.48],[.5,.61]][j])}else uv.push(.5+positions[i]*.5,positions[i+2]/1.35)}
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const veinSize=128,veinPixels=new Uint8Array(veinSize*veinSize*4),reliefPixels=new Uint8Array(veinPixels.length);
+ for(let y=0;y<veinSize;y++)for(let x=0;x<veinSize;x++){
+  const u=x/(veinSize-1),v=y/(veinSize-1),d=Math.abs(u-.5);
+  const main=Math.exp(-d*d/(sakura?.0008:.00012));
+  const phase=kind==='ginkgo'?Math.atan2(u-.5,Math.max(.035,v))*19: (v-d*.72)*42;
+  const fine=Math.pow(.5+.5*Math.cos(phase),18)*(1-v*.65);
+  const noise=.5+.5*Math.sin(x*12.9898+y*78.233);
+  const tint=Math.min(255,Math.round(224+main*16+fine*9+noise*6));
+  const k=(y*veinSize+x)*4;veinPixels.set([tint,tint,Math.max(0,tint-(sakura?0:8)),255],k);
+  const q=Math.round(110+main*65+fine*36+noise*8);reliefPixels.set([q,q,q,255],k);
+ }
+ const leafMap=tex(veinPixels),leafRelief=tex(reliefPixels);leafMap.colorSpace=T.SRGBColorSpace;
+ const leafMat=new T.MeshStandardMaterial({color:0xffffff,map:leafMap,bumpMap:leafRelief,bumpScale:sakura?.008:.012,roughness:sakura?.78:.69,side:T.DoubleSide,emissive:sakura?0x46202a:0x17270c,emissiveIntensity:.07});
  const wood=batch(root,new T.CylinderGeometry(.72,1,1,quality==='Low'?6:9),bark,branches);wood.castShadow=true;
  const leaves=batch(crown,geo,leafMat,foliage);leaves.castShadow=quality!=='Low';
  if(centers.length)batch(crown,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers);
- root.userData.dispose=()=>{root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());bark.map.dispose();bark.bumpMap.dispose()};
+ root.userData.dispose=()=>{root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());bark.map.dispose();bark.bumpMap.dispose();leafMap.dispose();leafRelief.dispose()};
  return crown;
 }
