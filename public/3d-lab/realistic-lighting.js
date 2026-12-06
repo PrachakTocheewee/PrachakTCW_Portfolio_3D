@@ -1,4 +1,8 @@
 import * as T from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {SSAOPass} from 'three/addons/postprocessing/SSAOPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 // Original procedural atmosphere; no external assets. Three.js r180 WebGL.
 // Owns only the sky and PMREM targets it creates; borrows existing lights.
 export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',legacySky=null}){
@@ -57,4 +61,33 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  function dispose(){if(disposed)return;disposed=true;scene.remove(sky);sky.geometry.dispose();material.dispose();scene.environment=previous.environment;dayEnv?.dispose();nightEnv?.dispose();scene.environmentIntensity=previous.environmentIntensity;scene.background=previous.background;scene.fog=previous.fog;renderer.toneMappingExposure=previous.exposure;renderer.toneMapping=previous.toneMapping;renderer.shadowMap.type=previous.shadowType;renderer.shadowMap.enabled=previous.shadowEnabled;if(legacySky)legacySky.visible=previous.legacyVisible;sun.position.copy(previous.sunPosition);sun.color.copy(previous.sunColor);sun.intensity=previous.sunIntensity;hemi.color.copy(previous.hemiColor);hemi.groundColor.copy(previous.hemiGround);hemi.intensity=previous.hemiIntensity;if(!sun.shadow.mapSize.equals(previous.shadowSize)){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.copy(previous.shadowSize);}Object.assign(sun.shadow.camera,previous.shadowCamera);sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=previous.bias;sun.shadow.normalBias=previous.normalBias;sun.shadow.radius=previous.radius;sun.castShadow=previous.castShadow;sun.shadow.needsUpdate=true;}
  setQuality(quality);setNight(false);
  return {sky,setQuality,setNight,update,dispose,get night(){return isNight;},get quality(){return currentQuality;},get environmentReady(){return !!(dayEnv&&nightEnv);}};
+}
+
+/**
+ * Optional screen-space ambient occlusion pipeline. Use instead of renderer.render.
+ * SSAO is an approximation of local occlusion, not global illumination or ray tracing.
+ * Transparent water and custom sky shaders require visual validation.
+ */
+export function createLightingPost({renderer,scene,camera,quality='High'}){
+ if(!renderer||!scene||!camera)throw new Error('Lighting post requires renderer, scene and camera');
+ let composer=null,ao=null,renderPass=null,output=null,disposed=false,current='Low';
+ const size=new T.Vector2();
+ function release(){ao?.dispose();output?.dispose();renderPass?.dispose();composer?.dispose();composer=ao=renderPass=output=null;}
+ function resize(){if(disposed||!composer)return;renderer.getSize(size);composer.setPixelRatio(Math.min(renderer.getPixelRatio(),current==='High'?1.5:1));composer.setSize(Math.max(1,size.x),Math.max(1,size.y));}
+ function setQuality(q){
+  if(disposed)return;const next=['Low','Medium','High'].includes(q)?q:'Medium';
+  if(next===current&&(next==='Low'||composer))return;
+  release();current=next;if(next==='Low')return;
+  try{
+   renderer.getSize(size);composer=new EffectComposer(renderer);
+   renderPass=new RenderPass(scene,camera);composer.addPass(renderPass);
+   ao=new SSAOPass(scene,camera,Math.max(1,size.x),Math.max(1,size.y),next==='High'?32:16);
+   ao.kernelRadius=next==='High'?7:4;ao.minDistance=.004;ao.maxDistance=.12;
+   ao.output=SSAOPass.OUTPUT.Default;composer.addPass(ao);
+   output=new OutputPass();composer.addPass(output);resize();
+  }catch(e){release();console.warn('SSAO unavailable; direct rendering retained',e);}
+ }
+ function render(dt){if(disposed)return;if(composer){try{composer.render(dt);return;}catch(e){release();console.warn('SSAO render failed; direct rendering retained',e);}}renderer.render(scene,camera);}
+ function dispose(){if(disposed)return;disposed=true;release();}
+ setQuality(quality);return {render,resize,setQuality,dispose,get active(){return !!composer;}};
 }
