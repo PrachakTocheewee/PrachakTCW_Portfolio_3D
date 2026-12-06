@@ -72,7 +72,7 @@ export function buildKoiSchool(parent,p,quality){
   const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
   fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,phase:i*Math.PI/3});
  }
- function update(t){for(let i=0;i<fish.length;i++){const {g,geo,rest,tail,fins,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);g.position.set(p[0]+Math.cos(a)*rx+wobble,-.31+.045*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);const attr=geo.attributes.position;
+ function update(t){for(let i=0;i<fish.length;i++){const {g,geo,rest,tail,fins,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);g.position.set(p[0]+Math.cos(a)*rx+wobble,-.31+.045*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));const attr=geo.attributes.position;
   for(let j=0;j<attr.count;j++){const x=rest[j*3],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5);attr.setZ(j,rest[j*3+2]+amp*Math.sin(t*5.2+x*7+phase))}attr.needsUpdate=true;geo.computeVertexNormals();tail.position.z=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=-Math.atan(.085*(7*Math.cos(t*5.2-.44*7+phase)-1.5/.69*Math.sin(t*5.2-.44*7+phase)));fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}}
  update(0);return {group,update,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
@@ -92,14 +92,28 @@ export async function buildPondSurface(parent,p,quality){
    const dx=.19*Math.cos(3*u+2*v+phase)+.12*Math.cos(7*u-4*v)+.05*Math.sin(13*u+9*v);
    const dy=.17*Math.cos(3*u+2*v+phase)-.11*Math.cos(7*u-4*v)+.07*Math.sin(13*u+9*v);
    const l=Math.hypot(dx,dy,1),i=(y*n+x)*4;
-   data[i]=Math.round(127.5*(1-dx/l));data[i+1]=Math.round(127.5*(1+1/l));data[i+2]=Math.round(127.5*(1-dy/l));data[i+3]=255;
+   data[i]=Math.round(127.5*(1-dx/l));data[i+1]=Math.round(127.5*(1-dy/l));data[i+2]=Math.round(127.5*(1+1/l));data[i+3]=255;
   }
   const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
  }
  const maps=[normals(0),normals(1.8)],size=quality==='High'?1024:quality==='Low'?256:512;
  const shape=new T.Shape();shape.absellipse(0,0,p[2],p[3],0,Math.PI*2,false,0);
  const geometry=new T.ShapeGeometry(shape,quality==='High'?96:48);
+ // Capture Water2's internally owned reflection/refraction render targets during its
+ // render callback so disposal can release them even though Water2 keeps them private.
+ const targets=new Set();
  const surface=new Water(geometry,{color:0x91b8a4,scale:3.4,flowDirection:new T.Vector2(.8,.35),flowSpeed:.035,reflectivity:.035,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
+ const originalRender=surface.onBeforeRender;
+ surface.onBeforeRender=function(renderer,...args){
+  const originalSet=renderer.setRenderTarget;
+  const previous=renderer.getRenderTarget();
+  renderer.setRenderTarget=function(target,...rest){
+   if(target&&target!==previous&&(target.texture===surface.material.uniforms.tReflectionMap.value||target.texture===surface.material.uniforms.tRefractionMap.value))targets.add(target);
+   return originalSet.call(this,target,...rest);
+  };
+  try{return originalRender.call(this,renderer,...args);}
+  finally{renderer.setRenderTarget=originalSet;}
+ };
  surface.rotation.x=-Math.PI/2;surface.position.set(p[0],-.055,p[1]);surface.name='Planar pond reflection and refraction';parent.add(surface);
  // Additive caustics on a separate floor plane; depth-tested so fish occlude it.
  const uniforms={clock:{value:0},strength:{value:.20}};
@@ -129,5 +143,5 @@ export async function buildPondSurface(parent,p,quality){
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.58,.88,.72,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
  function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.025:.20;surface.material.uniforms.color.value.set(night?0x819aa9:0x91b8a4);}
- return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
+ return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }
