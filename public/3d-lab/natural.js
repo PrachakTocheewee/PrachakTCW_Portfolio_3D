@@ -13,7 +13,47 @@ function add(g,m,p,x,y,z,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(
 function branch(parent,a,b,r1,r2,m){const d=b.clone().sub(a);const o=add(new T.CylinderGeometry(r2,r1,d.length(),9),m,parent,0,0,0);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
 function instance(g,m,items,parent,shadow=false){const o=new T.InstancedMesh(g,m,items.length);for(let i=0;i<items.length;i++){const a=items[i];O.position.set(...a.p);O.scale.set(...a.s);O.rotation.set(...a.r);O.updateMatrix();o.setMatrixAt(i,O.matrix);o.setColorAt(i,color(a.c))}o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o}
 function leaf(kind){const s=new T.Shape();if(kind==='ginkgo'){s.moveTo(0,0);s.quadraticCurveTo(-.36,.28,-.71,.64);s.bezierCurveTo(-1.05,1.05,-.49,1.24,-.08,1.02);s.lineTo(0,.88);s.lineTo(.08,1.02);s.bezierCurveTo(.49,1.24,1.05,1.05,.71,.64);s.quadraticCurveTo(.36,.28,0,0)}else if(kind==='maple'){const pts=[[0,0],[-.15,.3],[-.53,.12],[-.48,.45],[-.92,.55],[-.54,.68],[-.69,1.03],[-.27,.86],[0,1.38],[.27,.86],[.69,1.03],[.54,.68],[.92,.55],[.48,.45],[.53,.12],[.15,.3]];pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath()}else{s.moveTo(0,0);s.bezierCurveTo(-.68,.23,-.67,.83,-.12,.91);s.lineTo(0,.79);s.lineTo(.12,.91);s.bezierCurveTo(.67,.83,.68,.23,0,0)}const g=new T.ShapeGeometry(s,10);const a=g.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,.15*Math.sin(a.getY(i)*Math.PI)*(1-Math.min(1,Math.abs(a.getX(i)))));g.computeVertexNormals();return g}
-export function naturalTree(parent,kind,x,z,h,rnd){const root=new T.Group();root.position.set(x,0,z);parent.add(root);const crown=new T.Group();crown.position.y=h*.44;root.add(crown);const bt=tex(kind==='ginkgo'?0x756c53:0x655342,'bark');const bark=new T.MeshStandardMaterial({map:bt,bumpMap:bt,bumpScale:.065,roughness:1});const base=kind==='ginkgo'?.058:.076;const mid=V(h*.024,h*.42,h*.013),top=V(-h*.02,h*.77,0);branch(root,V(0,0,0),mid,h*base,h*.044,bark);branch(root,mid,top,h*.044,h*.015,bark);for(let k=0;k<5;k++){const a=k*1.256;branch(root,V(0,.25,0),V(Math.cos(a)*.66,0,Math.sin(a)*.66),h*.036,.028,bark)}
+/* Five cupped petals with shallow center and notched tips, instanced as complete flowers.
+   A mature sakura in peak bloom is represented by overlapping branch-local flower clusters. */
+function sakuraBlossomGeometry(){
+ const positions=[],colors=[],indices=[];
+ const rim=[[-.20,.07],[-.48,.27],[-.55,.61],[-.31,.93],[-.10,1.04],[0,.93],[.10,1.04],[.31,.93],[.55,.61],[.48,.27],[.20,.07]];
+ for(let petal=0;petal<5;petal++){
+  const a=petal*Math.PI*2/5,cs=Math.cos(a),sn=Math.sin(a),base=positions.length/3;
+  const put=(x,y,z,c)=>{positions.push(x*cs-y*sn,x*sn+y*cs,z);colors.push(c,c*.97,c*.98)};
+  put(0,.46,.09,1);
+  for(const [x,y] of rim)put(x,y,.14*y*y+.09*Math.abs(x),.90+.10*y);
+  for(let k=0;k<rim.length;k++)indices.push(base,base+1+k,base+1+(k+1)%rim.length);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();return g;
+}
+function fullBloom(parent,h,rnd,quality,bark){
+ const flowers=[],centers=[],palette=[0xf4b9ce,0xf8d3df,0xffe7ed,0xfff0f0,0xe3a0bd,0xf6c5d2];
+ const n=quality==='Low'?12:quality==='High'?20:16,twigs=quality==='Low'?4:5,perTwig=quality==='Low'?55:quality==='High'?140:96;
+ for(let b=0;b<n;b++){
+  const theta=b*2.399963+rnd()*.30,level=b/(n-1),rad=h*.40*(.98-.45*level),sy=h*(.04+.24*level);
+  const start=V(0,sy,0),fork=V(Math.cos(theta)*rad*.61,h*(.13+.26*level),Math.sin(theta)*rad*.61);
+  branch(parent,start,fork,h*.023,h*.010,bark);
+  for(let j=0;j<twigs;j++){
+   const a=theta+(j-(twigs-1)/2)*.49,extension=rad*(.50+rnd()*.18);
+   const end=V(fork.x+Math.cos(a)*extension,fork.y+h*(.08+rnd()*.13),fork.z+Math.sin(a)*extension);
+   branch(parent,fork,end,h*.007,h*.0016,bark);
+   for(let k=0;k<perTwig;k++){
+    const u=rnd(),az=rnd()*Math.PI*2,rr=Math.sqrt(rnd())*h*.12;
+    const px=T.MathUtils.lerp(fork.x,end.x,.32+.68*u)+Math.cos(az)*rr,py=T.MathUtils.lerp(fork.y,end.y,.32+.68*u)+(rnd()-.38)*h*.15,pz=T.MathUtils.lerp(fork.z,end.z,.32+.68*u)+Math.sin(az)*rr;
+    const size=h*.0115*(.8+rnd()*.8),rotation=[(rnd()-.5)*Math.PI, rnd()*Math.PI*2, rnd()*Math.PI*2];
+    flowers.push({p:[px,py,pz],s:[size,size,size],r:rotation,c:palette[Math.floor(rnd()*palette.length)]});
+    if(quality==='High'&&k%3===0)centers.push({p:[px,py,pz],s:[size*.11,size*.11,size*.11],r:[0,0,0],c:0xe8b56b});
+   }
+  }
+ }
+ const petals=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:.88,emissive:0x352027,emissiveIntensity:.12});
+ const mesh=instance(sakuraBlossomGeometry(),petals,flowers,parent,quality!=='Low');
+ mesh.name='Sakura full bloom';mesh.userData.blossoms=flowers.length;
+ if(centers.length)instance(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers,parent,false);
+}
+export function naturalTree(parent,kind,x,z,h,rnd,quality='Medium'){const root=new T.Group();root.position.set(x,0,z);parent.add(root);const crown=new T.Group();crown.position.y=h*.44;root.add(crown);const bt=tex(kind==='ginkgo'?0x756c53:0x655342,'bark');const bark=new T.MeshStandardMaterial({map:bt,bumpMap:bt,bumpScale:.065,roughness:1});const base=kind==='ginkgo'?.058:.076;const mid=V(h*.024,h*.42,h*.013),top=V(-h*.02,h*.77,0);branch(root,V(0,0,0),mid,h*base,h*.044,bark);branch(root,mid,top,h*.044,h*.015,bark);for(let k=0;k<5;k++){const a=k*1.256;branch(root,V(0,.25,0),V(Math.cos(a)*.66,0,Math.sin(a)*.66),h*.036,.028,bark)}
+if(kind==='sakura'){fullBloom(crown,h,rnd,quality,bark);return crown}
 const leafs=[],petals=[],palette=kind==='maple'?[0x923c26,0xb94e27,0xc77138,0x833b2c]:kind==='ginkgo'?[0xa7a63f,0xd7b64b,0xe6c86b,0x9b9f45]:[0xe1a2b2,0xf4c7d0,0xffe4e3,0xce8197];const spread=kind==='ginkgo'?.22:.37;const n=kind==='ginkgo'?13:10;
 for(let b=0;b<n;b++){const theta=b*2.399+rnd()*.35;const level=b/n;const rad=h*spread*(1-.45*level);const start=V(0,h*(.03+.25*level),0);const fork=V(Math.cos(theta)*rad*.6,h*(.17+.18*level),Math.sin(theta)*rad*.6);branch(crown,start,fork,h*.026,h*.012,bark);for(let j=0;j<4;j++){const a=theta+(j-1.5)*.62;const end=V(fork.x+Math.cos(a)*rad*.65,fork.y+h*(.06+rnd()*.13),fork.z+Math.sin(a)*rad*.65);branch(crown,fork,end,h*.009,.008,bark);for(let k=0;k<(kind==='sakura'?58:75);k++){const u=rnd()*6.283,rr=Math.sqrt(rnd())*h*.105,px=end.x+Math.cos(u)*rr,py=end.y+(rnd()-.45)*h*.16,pz=end.z+Math.sin(u)*rr;const size=h*(kind==='sakura'?.009:.016)*(0.65+rnd()*.8);leafs.push({p:[px,py,pz],s:[size,size,size],r:[rnd()*6.28,rnd()*6.28,rnd()*6.28],c:palette[Math.floor(rnd()*palette.length)]});if(kind==='sakura'&&k%4===0){for(let l=0;l<5;l++){const ang=l*1.257;petals.push({p:[px+Math.cos(ang)*size*.55,py+.01,pz+Math.sin(ang)*size*.55],s:[size*.67,size*.67,size*.67],r:[-1.57,0,ang],c:palette[(k+l)%4]})}}}}}
 const lm=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.78,emissive:0x2a2316,emissiveIntensity:.1});instance(leaf(kind),lm,leafs,crown,true);if(petals.length)instance(leaf('sakura'),lm,petals,crown,false);return crown}
