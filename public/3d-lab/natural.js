@@ -111,10 +111,46 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  }
  const foliageMat=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.82});instance(leaf('sakura'),foliageMat,shrubs,parent,true);
  const reedShape=new T.Shape();reedShape.moveTo(-.05,0);reedShape.quadraticCurveTo(-.025,.65,.23,1);reedShape.quadraticCurveTo(.07,.4,.05,0);reedShape.closePath();instance(new T.ShapeGeometry(reedShape,7),foliageMat,reeds,parent);
- // Distant grove softens the square plot boundary without changing the four hero trees.
- const distant=[],trunks=[];const n=quality==='Low'?32:quality==='High'?76:52;
- for(let i=0;i<n;i++){const theta=i/n*6.283+rand()*.12,dist=20+rand()*14,x=Math.cos(theta)*dist,z=Math.sin(theta)*dist,h=3.1+rand()*4.7;const edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),outer=Math.max(0,edge-1.1);const base=-.16+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8);
- trunks.push({p:[x,base+h*.25,z],s:[.11,h*.5,.11],r:[0,0,0],c:0x655746});
- for(let k=0;k<9;k++){const phi=k*2.4,rr=(k===0?0:.6+rand()*.9);distant.push({p:[x+Math.cos(phi)*rr,base+h*(.46+rand()*.40),z+Math.sin(phi)*rr],s:[.85+rand()*.65,h*(.14+rand()*.11),.8+rand()*.65],r:[0,rand()*6.28,0],c:leafColors[(i+k)%5]})}}
- const distantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.98});instance(new T.IcosahedronGeometry(1,2),distantMat,distant,parent);instance(new T.CylinderGeometry(1,1,1,7),distantMat,trunks,parent);
+ // A layered woodland of actual tapered branches and bent leaf geometry, not solid polyhedral crowns.
+ const limbs=[],nearLeaves=[],farLeaves=[],twigs=[];
+ const woodlandPalette=[0x293f23,0x3b582a,0x4d6e32,0x60833a,0x81964d,0xa0af64,0x35523a,0x6b8854];
+ const barkMap=tex(0x6b6049,'bark');barkMap.repeat.set(2,3);
+ const woodMat=new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.045,roughness:1});
+ const addLimb=(from,to,r,c)=>{const d=to.clone().sub(from),q=new T.Quaternion().setFromUnitVectors(V(0,1,0),d.clone().normalize()),e=new T.Euler().setFromQuaternion(q);limbs.push({p:from.clone().add(to).multiplyScalar(.5).toArray(),s:[r,d.length(),r],r:[e.x,e.y,e.z],c})};
+ const groundY=(x,z)=>{const edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),outer=Math.max(0,edge-1.1);return T.MathUtils.lerp(-1.55,-.16,t)+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8)};
+ function woodlandTree(x,z,h,near,index){
+  const base=groundY(x,z),origin=V(x,base,z),lean=V((rand()-.5)*h*.12,0,(rand()-.5)*h*.12);
+  const start=origin.clone(),mid=origin.clone().add(lean.clone().multiplyScalar(.28)).add(V(0,h*.46,0)),top=origin.clone().add(lean).add(V(0,h*.91,0));
+  const radius=h*(.027+rand()*.013),barkColor=[0xffffff,0xc5b9a4,0xddd0ba,0xbaa88d][index%4];
+  addLimb(start,mid,radius,barkColor);addLimb(mid,top,radius*.66,barkColor);
+  const tierCount=near?10:7,crownKind=index%3,leafCount=near?(quality==='High'?220:quality==='Medium'?125:70):(quality==='High'?94:55),out=near?nearLeaves:farLeaves;
+  for(let k=0;k<tierCount;k++){
+   const t=k/(tierCount-1),az=k*2.39996+index*.63+rand()*.28;
+   const node=mid.clone().lerp(top,t*.89);
+   const spread=h*(crownKind===0?.27:crownKind===1?.34:.21)*(1-.58*t)*(.8+rand()*.42);
+   const elbow=node.clone().add(V(Math.cos(az)*spread*.58,h*(.055+rand()*.07),Math.sin(az)*spread*.58));
+   addLimb(node,elbow,radius*(.35-.16*t),barkColor);
+   for(let j=0;j<3;j++){
+    const a=az+(j-1)*.78,tip=elbow.clone().add(V(Math.cos(a)*spread*.65,h*(.06+rand()*.085),Math.sin(a)*spread*.65));
+    addLimb(elbow,tip,radius*.11,barkColor);
+    const clumpRadius=h*(near?.13:.155)*(1-.30*t),n=Math.ceil(leafCount/3);
+    for(let l=0;l<n;l++){
+     const v=rand()*2-1,phi=rand()*Math.PI*2,rr=Math.cbrt(rand())*clumpRadius,hor=Math.sqrt(Math.max(0,1-v*v))*rr;
+     const center=elbow.clone().lerp(tip,.54+rand()*.45),px=center.x+Math.cos(phi)*hor,py=center.y+v*rr*.72,pz=center.z+Math.sin(phi)*hor;
+     const size=h*(near?.022:.035)*(.75+rand()*.95),paletteIndex=(index*3+k+Math.floor(rand()*4))%woodlandPalette.length;
+     out.push({p:[px,py,pz],s:[size*(.70+rand()*.45),size*(.9+rand()*.65),size],r:[(rand()-.5)*2.7,rand()*Math.PI*2,rand()*Math.PI*2],c:woodlandPalette[paletteIndex]});
+    }
+   }
+  }
+ }
+ // Two irregular depth layers. Keep the four feature trees and walking routes clear.
+ const nearN=quality==='Low'?8:quality==='High'?21:14,farN=quality==='Low'?24:quality==='High'?56:38;
+ for(let i=0;i<nearN;i++){const a=(i+.18+rand()*.32)/nearN*6.283,x=Math.cos(a)*(16.2+rand()*2.9),z=Math.sin(a)*(15.3+rand()*3.2);woodlandTree(x,z,4.6+rand()*4.2,true,i)}
+ for(let i=0;i<farN;i++){const a=(i+rand()*.72)/farN*6.283,d=23+rand()*13;woodlandTree(Math.cos(a)*d,Math.sin(a)*d,4.1+rand()*5.1,false,i+nearN)}
+ // A small curved lanceolate leaf with a raised midrib; instanced for low draw-call cost.
+ const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.25,.24,.035,-.34,.55,.015,-.21,.82,-.045,0,1,-.12,.21,.82,-.045,.34,.55,.015,.25,.24,.035,0,.47,.12],3));leafGeo.setIndex([0,1,8,1,2,8,2,3,8,3,4,8,4,5,8,5,6,8,6,7,8,7,0,8]);leafGeo.computeVertexNormals();
+ const leafMat=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.79,emissive:0x17200d,emissiveIntensity:.12});
+ const nearBatch=instance(leafGeo,leafMat,nearLeaves,parent,quality!=='Low');nearBatch.name='Woodland · near individual leaves';
+ const farBatch=instance(leafGeo,leafMat,farLeaves,parent,false);farBatch.name='Woodland · distant individual leaves';
+ const trunks=instance(new T.CylinderGeometry(.46,1,1,7),woodMat,limbs,parent,true);trunks.name='Woodland · tapered trunks and branches';
 }
