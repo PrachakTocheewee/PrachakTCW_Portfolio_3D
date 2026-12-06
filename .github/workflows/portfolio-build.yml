@@ -15,12 +15,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - run: npm ci
       - run: node --test tests/*.test.mjs
+      - run: node --check public/3d-lab/garden.js
       - run: npm run build
+      - run: test -s dist/3d-lab/index.html && test -s dist/3d-lab/garden.js
       - name: Verify independent Worker
         run: |
           test -s dist/index.html
