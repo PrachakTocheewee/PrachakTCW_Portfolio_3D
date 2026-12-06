@@ -16,10 +16,15 @@ export function buildGardenBorders(parent,p,quality,stone){
  const land=(x,z)=>((x-p[0])/(p[2]+.24))**2+((z-p[1])/(p[3]+.24))**2>1;
  const item=(x,y,z,sx,sy,sz,c,ry=0)=>({p:[x,y,z],s:[sx,sy,sz],r:[0,ry,0],c});
  // Reusable irregular bevelled slabs instead of identical rectangular tiles.
- const shapes=[];for(let k=0;k<5;k++){const points=[];for(let j=0;j<8;j++){const a=j*Math.PI/4,r=.84+rnd()*.29;points.push(new T.Vector2(Math.cos(a)*r,Math.sin(a)*r))}const g=new T.ExtrudeGeometry(new T.Shape(points),{depth:.09,bevelEnabled:true,bevelSegments:1,bevelSize:.05,bevelThickness:.035});g.rotateX(-Math.PI/2);shapes.push(g)}
+ const shapes=[];for(let k=0;k<5;k++){const points=[];for(let j=0;j<8;j++){const a=j*Math.PI/4,r=.84+rnd()*.29;points.push(new T.Vector2(Math.cos(a)*r,Math.sin(a)*r))}const g=new T.ExtrudeGeometry(new T.Shape(points),{depth:.09,bevelEnabled:true,bevelSegments:quality==='High'?2:1,bevelSize:.05,bevelThickness:.035});g.rotateX(-Math.PI/2);const v=g.attributes.position;for(let i=0;i<v.count;i++){const x=v.getX(i),z=v.getZ(i),y=v.getY(i);v.setY(i,y+.012*Math.sin(x*9+k)*Math.cos(z*7-k)+.009*Math.sin(x*17+z*13))}g.computeVertexNormals();shapes.push(g)}
+ // Original procedural slate relief, shared across all five slab shapes.
+ const stoneSize=128,stonePixels=new Uint8Array(stoneSize*stoneSize*4);
+ for(let j=0;j<stoneSize;j++)for(let i=0;i<stoneSize;i++){const u=i/stoneSize*6.283185307,v=j/stoneSize*6.283185307;const grain=Math.sin(u*17+Math.sin(v*3))*Math.cos(v*19);const seam=Math.pow(.5+.5*Math.cos(u*3+v*2+.35*Math.sin(v*5)),24);const q=Math.round(135+19*grain+12*Math.sin(u*7-v*4)-42*seam);stonePixels.set([q,q,q,255],(j*stoneSize+i)*4)}
+ const stoneRelief=new T.DataTexture(stonePixels,stoneSize,stoneSize,T.RGBAFormat);stoneRelief.wrapS=stoneRelief.wrapT=T.RepeatWrapping;stoneRelief.magFilter=T.LinearFilter;stoneRelief.minFilter=T.LinearMipmapLinearFilter;stoneRelief.generateMipmaps=true;stoneRelief.needsUpdate=true;
+ const pathStone=stone.clone();pathStone.bumpMap=stoneRelief;pathStone.bumpScale=.045;pathStone.roughness=.91;
  const tiles=shapes.map(()=>[]),occupied=new Set();
  for(const line of routes){let carry=0;for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],len=a.distanceTo(b);carry+=len;if(carry<.38)continue;carry=0;const angle=Math.atan2(b.x-a.x,b.y-a.y);for(const sign of [-1,1]){const x=b.x+Math.cos(angle)*sign*.34,z=b.y-Math.sin(angle)*sign*.34,key=Math.round(x*3)+','+Math.round(z*3);if(occupied.has(key)||!land(x,z))continue;occupied.add(key);tiles[Math.floor(rnd()*5)].push(item(x,.018,z,.34+rnd()*.08,.72,.19+rnd()*.07,[0xb9b5a2,0xa6a99c,0xc1bcac,0x999c91][Math.floor(rnd()*4)],angle+(rnd()-.5)*.24));if(rnd()<.32)moss.push(item(x+sign*.37,.035,z,.18,.035,.12,0x718440,rnd()*6.28))}}}
- for(let k=0;k<5;k++)batch(group,shapes[k],stone,tiles[k]);
+ for(let k=0;k<5;k++)batch(group,shapes[k],pathStone,tiles[k]);
  const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.93});
  const plant=(x,z,type)=>{if(!land(x,z)||routeDistance(x,z,routes)<.92||Math.abs(x-p[0])<1.12&&Math.abs(z-p[1])<p[3]+1.1)return;const h=type===0?.35+rnd()*.35:type===4?.15+rnd()*.12:.22+rnd()*.23;stems.push(item(x,h*.5,z,.008,h,.008,0x547c36));for(let j=0;j<3;j++){const a=rnd()*6.28;leaves.push(item(x+Math.cos(a)*.06,h*(.2+j*.12),z+Math.sin(a)*.06,.085,.014,.027,0x688c49,a))}
  if(type===0){for(let j=0;j<7;j++)lavender.push(item(x+Math.cos(j*2.4)*.025,h+j*.023,z+Math.sin(j*2.4)*.025,.027,.034,.027,j%2?0xa78bc8:0x77519d))}
@@ -64,7 +69,7 @@ export function buildGardenBorders(parent,p,quality,stone){
  for(let i=0;i<mp.count;i++){const x=mp.getX(i),y=mp.getY(i),z=mp.getZ(i),k=1+.13*Math.sin(x*17+z*13)*Math.cos(y*11-z*9);mp.setXYZ(i,x*k,y*k,z*k)}mossGeo.computeVertexNormals();
  const mossShoots=[];for(const m of moss){const n=quality==='High'?22:quality==='Medium'?12:5;for(let j=0;j<n;j++){const a=rnd()*6.283,r=Math.sqrt(rnd())*.88,h=.012+rnd()*.018;mossShoots.push(item(m.p[0]+Math.cos(a)*r*m.s[0],m.p[1]+m.s[1]*Math.sqrt(1-r*r),m.p[2]+Math.sin(a)*r*m.s[2],h*.7,h,h,[0x4c642b,0x748a3b,0x91a34c][j%3],a))}}
  batch(group,mossGeo,mossMat,moss);if(mossShoots.length)batch(group,blade,mossMat,mossShoots);else if(!grasses.length)blade.dispose();batch(group,new T.CylinderGeometry(1,1,1,5),plantMat,stems);const ellipsoid=new T.SphereGeometry(1,8,5);batch(group,ellipsoid,plantMat,leaves);batch(group,petalGeo,foliageMat,petals);batch(group,ellipsoid,plantMat,hearts);batch(group,ellipsoid,plantMat,lavender);batch(group,new T.IcosahedronGeometry(1,2),plantMat,seedheads);
- return {routes,group,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material&&o.material!==stone)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
+ return {routes,group,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material&&o.material!==stone)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());stoneRelief.dispose()}};
 }
 
 // Optional replacement for naturalTree. Original procedural geometry and material data;
