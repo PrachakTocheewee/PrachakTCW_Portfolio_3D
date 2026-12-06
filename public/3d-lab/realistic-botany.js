@@ -44,3 +44,40 @@ export function buildGardenBorders(parent,p,quality,stone){
  batch(group,new T.IcosahedronGeometry(1,1),plantMat,moss);batch(group,new T.CylinderGeometry(1,1,1,5),plantMat,stems);const ellipsoid=new T.SphereGeometry(1,8,5);batch(group,ellipsoid,plantMat,leaves);batch(group,petalGeo,foliageMat,petals);batch(group,ellipsoid,plantMat,hearts);batch(group,ellipsoid,plantMat,lavender);batch(group,new T.IcosahedronGeometry(1,2),plantMat,seedheads);
  return {routes,group,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material&&o.material!==stone)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
+
+// Optional replacement for naturalTree. Original procedural geometry and material data;
+// no external texture or asset dependencies. Return a crown group compatible with garden.js.
+export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='High'){
+ const root=new T.Group();root.position.set(x,0,z);root.name='Botanical '+kind;parent.add(root);
+ const crown=new T.Group();root.add(crown);
+ const V=(x,y,z)=>new T.Vector3(x,y,z),branches=[],foliage=[],centers=[],sakura=kind==='sakura';
+ const colors=sakura?[0xf5c6d4,0xffe5ec,0xeaa1b8,0xffd6e1,0xf4b9cb]:kind==='ginkgo'?[0x9eaf43,0xb4c65a,0x7b9c42,0xc3ce64]:[0x577b36,0x789c42,0x9ab34e,0x45672e];
+ const bark=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
+ // Cylindrical bark grooves, irregular lengthwise bands and subtle relief.
+ const n=128,px=new Uint8Array(n*n*4),height=new Uint8Array(n*n*4);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=j/n*Math.PI*2,v=.5+.22*Math.sin(a*17+.8*Math.sin(b*2))+.13*Math.sin(a*31+b*.6)+.09*Math.cos(a*7-b*3),q=Math.max(0,Math.min(255,Math.round(v*255))),k=(j*n+i)*4;px.set([Math.round(68+q*.26),Math.round(48+q*.23),Math.round(35+q*.20),255],k);height.set([q,q,q,255],k)}
+ const tex=(data)=>{const t=new T.DataTexture(data,n,n,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t};
+ bark.map=tex(px);bark.map.colorSpace=T.SRGBColorSpace;bark.bumpMap=tex(height);bark.bumpScale=.065;
+ const limb=(a,b,r)=>{const d=b.clone().sub(a);if(d.length()<.001)return;const e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),d.clone().normalize()));branches.push({p:a.clone().lerp(b,.5).toArray(),s:[r,d.length(),r],r:[e.x,e.y,e.z],c:0xffffff})};
+ const trunk=[V(0,0,0),V(-h*.025,h*.24,h*.015),V(h*.035,h*.49,-h*.018),V(h*.065,h*.76,h*.02),V(h*.045,h*.91,0)];
+ for(let i=1;i<trunk.length;i++)limb(trunk[i-1],trunk[i],h*.065*Math.pow(.70,i-1));
+ for(let i=0;i<6;i++){const a=i*1.047+rnd()*.2;limb(V(Math.cos(a)*h*.11,.015,Math.sin(a)*h*.11),V(0,h*.13,0),h*.022)}
+ const count=quality==='Low'?7:quality==='Medium'?10:13,perTip=quality==='Low'?12:quality==='Medium'?24:40;
+ for(let i=0;i<count;i++){
+ const t=i/(count-1),a=i*2.39996+rnd()*.32,start=trunk[1].clone().lerp(trunk[3],t*.9),spread=h*(kind==='ginkgo'?.25:.40)*(1-.60*t)*(.8+rnd()*.3);
+ const elbow=start.clone().add(V(Math.cos(a)*spread*.55,h*(.11+rnd()*.08),Math.sin(a)*spread*.55));limb(start,elbow,h*(.027-.013*t));
+ for(let j=0;j<4;j++){const b=a+(j-1.5)*.57,tip=elbow.clone().add(V(Math.cos(b)*spread*.55,h*(.08+rnd()*.08),Math.sin(b)*spread*.55));limb(elbow,tip,h*.009*(1-.4*t));
+ for(let k=0;k<3;k++){const c=b+(k-1)*.8,end=tip.clone().add(V(Math.cos(c)*h*.08,h*(.035+rnd()*.055),Math.sin(c)*h*.08));limb(tip,end,h*.0035);
+ for(let l=0;l<perTip;l++){const u=rnd()*6.283,v=rnd()*2-1,r=Math.cbrt(rnd())*h*(sakura?.088:.105),q=Math.sqrt(1-v*v)*r,pos=end.clone().add(V(Math.cos(u)*q,v*r*.78,Math.sin(u)*q)),size=h*(sakura?.015:.025)*(.65+rnd()*.75),rot=[rnd()*Math.PI,rnd()*6.283,rnd()*6.283],color=colors[Math.floor(rnd()*colors.length)];foliage.push({p:pos.toArray(),s:[size,size,size],r:rot,c:color});if(sakura&&quality!=='Low'&&l%2===0)centers.push({p:pos.toArray(),s:[size*.17,size*.17,size*.17],r:rot,c:0xc87e83})}
+ }}}
+ const positions=[],indices=[];
+ if(sakura){for(let k=0;k<5;k++){const a=k*6.283/5,b=positions.length/3;for(const [r,w,y] of [[0,0,0],[.48,-.36,.05],[.94,-.29,.13],[1.03,0,.09],[.94,.29,.13],[.48,.36,.05],[.61,0,.22]])positions.push(Math.cos(a)*r-Math.sin(a)*w,y,Math.sin(a)*r+Math.cos(a)*w);for(let j=0;j<6;j++)indices.push(b+j,b+(j+1)%6,b+6)}}
+ else{const outline=kind==='ginkgo'?[[0,0],[-.6,.55],[-.9,.85],[-.55,1.12],[-.12,1.16],[0,1.02],[.12,1.16],[.55,1.12],[.9,.85],[.6,.55]]:[[0,0],[-.25,.32],[-.82,.42],[-.42,.57],[-.66,.95],[-.22,.78],[0,1.35],[.22,.78],[.66,.95],[.42,.57],[.82,.42],[.25,.32]];for(const [a,b] of outline)positions.push(a,.07*Math.abs(a),b);const c=positions.length/3;positions.push(0,.13,.52);for(let j=0;j<c;j++)indices.push(j,(j+1)%c,c)}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const leafMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.82,side:T.DoubleSide,emissive:sakura?0x46202a:0x17270c,emissiveIntensity:.12});
+ const wood=batch(root,new T.CylinderGeometry(.72,1,1,quality==='Low'?6:9),bark,branches);wood.castShadow=true;
+ const leaves=batch(crown,geo,leafMat,foliage);leaves.castShadow=quality!=='Low';
+ if(centers.length)batch(crown,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers);
+ root.userData.dispose=()=>{root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());bark.map.dispose();bark.bumpMap.dispose()};
+ return crown;
+}
