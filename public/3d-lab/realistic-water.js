@@ -103,11 +103,31 @@ export async function buildPondSurface(parent,p,quality){
  surface.rotation.x=-Math.PI/2;surface.position.set(p[0],-.055,p[1]);surface.name='Planar pond reflection and refraction';parent.add(surface);
  // Additive caustics on a separate floor plane; depth-tested so fish occlude it.
  const uniforms={clock:{value:0},strength:{value:.20}};
+ // Procedural submerged gravel: a single instanced draw, with muted mineral colours.
+ const bed=new T.Group();bed.name='Submerged gravel and river stones';parent.add(bed);
+ const pebbleGeo=new T.IcosahedronGeometry(1,1);
+ const pebbleMat=new T.MeshStandardMaterial({roughness:.88,metalness:0});
+ const pebbleCount=quality==='Low'?90:quality==='High'?420:220;
+ const pebbles=new T.InstancedMesh(pebbleGeo,pebbleMat,pebbleCount);
+ const dummy=new T.Object3D();let seed=89123;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const palette=[0x525e50,0x76766a,0x8b8875,0x444e48,0x9a927d];
+ for(let i=0;i<pebbleCount;i++){
+  const a=rand()*Math.PI*2,r=Math.sqrt(rand())*.91;
+  const size=.025+Math.pow(rand(),3)*.11;
+  dummy.position.set(p[0]+Math.cos(a)*p[2]*r,-.625+size*.28,p[1]+Math.sin(a)*p[3]*r);
+  dummy.rotation.set(rand()*.5,rand()*Math.PI*2,rand()*.5);
+  dummy.scale.set(size*(1+rand()*.8),size*.42,size*(.7+rand()*.7));
+  dummy.updateMatrix();pebbles.setMatrixAt(i,dummy.matrix);
+  pebbles.setColorAt(i,new T.Color(palette[Math.floor(rand()*palette.length)]));
+ }
+ pebbles.instanceMatrix.needsUpdate=true;if(pebbles.instanceColor)pebbles.instanceColor.needsUpdate=true;
+ pebbles.receiveShadow=true;bed.add(pebbles);
  const causticGeo=new T.ShapeGeometry(shape,48);
  const causticMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'varying vec2 pos; void main(){pos=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 pos;uniform float clock;uniform float strength;
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.58,.88,.72,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
  function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.025:.20;surface.material.uniforms.color.value.set(night?0x819aa9:0x91b8a4);}
- return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();geometry.dispose();surface.material.dispose();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
+ return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }
