@@ -1,0 +1,65 @@
+#root{min-width:0;overflow-x:clip}#root main .hero>*,#root main .featured>*,#root main .contact>*,#root main .summary>*,#root main .grid3>*,#root main .cert-grid>*{min-width:0}#root main img,#root main canvas,#root main video{max-width:100%}#root main .panel,#root main .lead,#root main .name,#root main .contact-links,#root main .garden-clock{overflow-wrap:anywhere}#root main input,#root main select,#root main textarea,#root .living-panel select,#root .sky-explorer select{max-width:100%;min-width:0}#root main .lab-kpis,#root main .lab-filters{display:flex;flex-wrap:wrap;gap:8px}#root main .lab-filters>*{min-width:0;max-width:100%}#root main .discovery-groups button{overflow-wrap:anywhere;white-space:normal}#root main details:not([open]) .nature-demo *{animation-play-state:paused!important}#root main details[open] summary{margin-bottom:8px}#root main .garden-clock-form input[type=date],#root main .garden-clock-form input[type=time]{max-width:100%;min-width:0}@media(max-width:480px){#root main .garden-clock-form{grid-template-columns:minmax(0,1fr)}#root main .actions{gap:6px}#root main .focus-link{min-height:44px}#root main .panel{padding:14px}#root .sky-tools select{max-width:180px}}@media(orientation:landscape) and (max-height:480px){#root .sky-explorer{gap:4px;padding:7px}#root .sky-scroll{min-height:120px}#root .living-settings .living-panel,#root .world-journal-panel{max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}#root .finale-controls{max-width:190px}}@media(prefers-reduced-motion:reduce){#root .festival-scene{display:none}}
+/* Keep fixed controls away from notches and the bottom system gesture area. */
+#root>.living-settings{bottom:calc(12px + env(safe-area-inset-bottom,0px))}#root>.world-journal{bottom:calc(12px + env(safe-area-inset-bottom,0px))}#root .world-journal-panel,#root .living-panel{max-height:calc(100dvh - 90px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain}#root .sky-explorer{min-width:0;overflow-x:hidden}#root .sky-tools>*{max-width:100%;min-width:0}#root .sky-time{flex-wrap:wrap}#root .sky-scroll{min-width:0}#root .advanced-grid button{touch-action:manipulation}#root .garden-clock-form input{font-size:16px}#root main .contact-links a{word-break:break-word}#root main .discovery-lab table{table-layout:fixed;overflow-wrap:anywhere}#root main .lab-kpis>div{min-width:min(110px,100%)}@media(max-width:360px){#root .navbar{gap:4px}#root .nav-actions{gap:3px}#root .brand .mark{width:30px;height:30px}#root .brand{font-size:12px}#root .auto-sky{padding-inline:5px}}@media(pointer:coarse){#root .panel:hover{transform:none!important}#root .garden-clock button,#root .living-trigger,#root .world-journal-trigger{touch-action:manipulation}}@media(max-height:480px) and (orientation:landscape){#root .sky-explorer header{gap:4px}#root .sky-tools button,#root .sky-tools select{min-height:34px}#root .ultimate-dialog{padding:12px}#root .ultimate-scene svg{max-height:120px}}[data-power=saver] .pond-caustics,[data-power=saver] .pond-bubble,[data-power=saver] .koi-tail{animation-play-state:paused!important}
+
+/* Constrain reading width on large monitors and 55-inch TV viewports. */
+@media(max-width:320px){#root>.header .brand{font-size:11px;overflow:hidden;text-overflow:ellipsis;min-width:0}#root>.header .navbar{gap:3px;padding-inline:5px}#root>.header .nav-actions{gap:2px}#root>.header .theme-option{width:23px}#root main .discovery-groups{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1600px){#root .wrap{max-width:1440px}#root main .hero .portrait-wrap{max-width:460px;justify-self:center}#root main .lead{max-width:650px}}
+@media(min-width:2560px){#root .wrap{max-width:1760px}#root main .hero h1{font-size:clamp(84px,3.1vw,112px)}#root main .lead{font-size:21px}#root main .project p,#root main .case p{font-size:17px}#root .navbar{min-height:84px}#root .nav-links a{font-size:17px}}
+#root .anniversary-show{min-width:0;width:100%;max-width:440px}#root .footer-landscape{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
+
+/* Panels must sit above the sticky navigation; leave its height free even when open. */
+#root>.world-journal{z-index:51}#root>.living-settings:has(.living-panel){z-index:52}#root>.world-journal:has(.world-journal-panel){z-index:53}#root .world-journal-panel,#root .living-settings .living-panel{max-height:min(520px,calc(100dvh - 160px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}#root .journal-heading,#root .living-top{position:sticky;top:0;z-index:2;background:var(--surface)}
+[data-focus=on] #root .sky-scene,[data-focus=on] #root .moon-wish-trigger,[data-focus=on] #root .moon-wish-note,[data-focus=on] #root .hero-bg>.butterflies,[data-focus=on] #root .festival-scene{display:none!important}[data-focus=on] #root .hero-bg{background:var(--bg)}[data-focus=on] #root>.footer-landscape{min-height:0;background:var(--bg);padding-bottom:56px}[data-focus=on] #root .hero-garden-trail{display:none}[data-focus=on] #root .hero{padding-block:clamp(30px,6vw,76px)}[data-focus=on] #root .hero .actions .focus-link{min-height:44px}[data-focus=on] #root .living-trigger{box-shadow:none}
+
+/* The recruiter hero already has an Experience shortcut. On narrow screens keep the floating control out of its touch targets. */
+@media(max-width:320px){[data-focus=on] #root>.living-settings:not(:has(.living-panel)){position:static;margin:12px 8px;display:flex;justify-content:center}[data-focus=on] #root>.living-settings:has(.living-panel){position:fixed}#root main .hero .actions .focus-link{scroll-margin-bottom:85px}}
+
+/* Combine wind with manual panning instead of letting the later wind rule override the pan. */
+[data-focus=on] #root>.sky-caption{display:none}
+
+/* Keep the daytime sun clean; avoid stacked oversized glows and dark cloud masks. */
+[data-theme=light] #root .sky-scene .sun{background:radial-gradient(circle,#fffef5 0%,#fff9db 72%,#fff2b8 100%);box-shadow:0 0 32px 12px rgba(255,244,176,.36),0 0 80px 30px rgba(255,246,194,.20);filter:none}[data-theme=light] #root .weather-garden.clear .cloud-shadow{display:none}[data-theme=light] #root .weather-garden:not(.clear) .cloud-shadow{background:linear-gradient(180deg,rgba(111,153,180,.06),rgba(111,153,180,0) 70%)}[data-theme=light] #root .garden-canvas{mask-image:linear-gradient(rgba(0,0,0,0) 0%,rgba(0,0,0,.48) 20%,#000 55%)}
+
+/* Research evidence stays visible in every experience mode. */
+#root .research-mape,#root .forecast-sketch{margin:16px 0 8px;width:100%;min-width:0;max-width:100%;text-align:left}
+#root .research-mape svg,#root .forecast-sketch svg{display:block;width:100%;height:auto;max-height:150px}
+#root .research-mape figcaption,#root .forecast-sketch figcaption{font-size:12px;color:var(--muted);line-height:1.45}
+#root .forecast-sketch .sketch-grid{stroke:currentColor;opacity:.14;stroke-width:.7}
+#root .forecast-sketch .sketch-line{stroke:var(--mint);stroke-width:2.2;stroke-linecap:round}
+#root .forecast-sketch .sketch-projection{stroke:var(--accent);stroke-width:1.8;stroke-dasharray:3 3}
+#root .research-evidence a{text-decoration:underline;overflow-wrap:anywhere}
+/* Garden season identity is visible even when motion is reduced. Keep sky illustration and astronomy separate. */
+[data-theme=light][data-season=spring] #root .sky-scene .day-sky{background:linear-gradient(155deg,#b0dcf5,#e9eefb 46%,#f9e9ec 100%)}
+[data-theme=light][data-season=summer] #root .sky-scene .day-sky{background:linear-gradient(154deg,#91cff7 0%,#f7d89b 55%,#fff1c3 100%)}
+[data-theme=light][data-season=summer] #root .sky-scene .sun{width:clamp(140px,19vw,260px);background:radial-gradient(circle at 40% 36%,#fff6b1 2%,#ffd36b 51%,#f4a539 88%);box-shadow:0 0 42px 16px #ffd475a8,0 0 112px 50px #ffc25c70}
+[data-theme=light][data-season=summer] #root .sky-scene .cloud{opacity:.23}
+[data-theme=light][data-season=rain] #root .sky-scene .day-sky{background:linear-gradient(165deg,#788d9e,#a4b5bc 47%,#d4e1df 100%)}
+[data-theme=light][data-season=rain] #root .sky-scene .sun{opacity:.035;box-shadow:none}
+[data-theme=light][data-season=rain] #root .sky-scene .day-sky:after{background:linear-gradient(#62748735,transparent 70%);opacity:1}
+[data-theme=light][data-season=rain] #root .sky-scene .cloud{opacity:.95;width:72vw;height:16vw;min-height:85px;filter:blur(13px);background:radial-gradient(ellipse at 24% 54%,#657789f2 2%,transparent 63%),radial-gradient(ellipse at 51% 36%,#8796a3f5 2%,transparent 66%),radial-gradient(ellipse at 77% 58%,#52697bd9 2%,transparent 60%)}
+[data-theme=light][data-season=rain] #root .sky-scene .cloud-a{top:5%;left:-15%}
+[data-theme=light][data-season=rain] #root .sky-scene .cloud-b{top:18%;right:-14%}
+[data-theme=light][data-season=rain] #root .sky-scene .cloud-c{top:35%;left:17%}
+[data-theme=light][data-season=rain] #root .sky-scene .seed,[data-theme=light][data-season=rain] #root .sky-scene .pollen{opacity:0}
+[data-theme=light][data-season=autumn] #root .sky-scene .day-sky{background:linear-gradient(155deg,#b5c8db,#efceaa 55%,#f6d6a2)}
+[data-theme=light][data-season=autumn] #root .sky-scene .sun{background:radial-gradient(circle,#fff5cf,#ecc38a);box-shadow:0 0 44px 17px #e8aa6766}
+[data-theme=light][data-season=winter] #root .sky-scene .day-sky{background:linear-gradient(155deg,#9eb8cf,#d4e3ed 52%,#f2f7fa)}
+[data-theme=light][data-season=winter] #root .sky-scene .sun{background:radial-gradient(circle,#fff,#e1edfa);box-shadow:0 0 38px 20px #edf9ff66;opacity:.62}
+[data-theme=light][data-season=winter] #root .sky-scene .cloud{opacity:.86}
+
+/* sunPulse and seedDrift animate opacity; seasonal weather must win. */
+[data-theme=light][data-season=rain] #root .sky-scene .sun{opacity:.035!important;animation-play-state:paused!important;box-shadow:none!important}
+[data-theme=light][data-season=rain] #root .sky-scene .seed,[data-theme=light][data-season=rain] #root .sky-scene .pollen{opacity:0!important}
+[data-theme=light][data-season=winter] #root .sky-scene .sun{opacity:.62!important}
+#root .research-models{display:grid;gap:8px;margin:12px 0;text-align:left}
+#root .research-models>div{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:3px}
+#root .research-models strong{font-size:14px}#root .research-models small{line-height:1.4}
+#root .real-project-preview{margin-top:10px}#root .real-project-preview iframe{display:block;border:1px solid var(--line);width:100%;height:260px;border-radius:10px;background:var(--surface)}
+#root .real-project-preview a{text-decoration:underline}
+
+/* Preserve the original night palette in every season. Rain hides the sun disc completely. */
+[data-theme=light][data-season=rain] #root .sky-scene .sun{display:none!important;opacity:0!important;animation:none!important}
+
+/* Keep the celestial discs below the navigation, including manual positions. */
+#root .sky-scene .sun{top:max(var(--sky-nav-clearance,108px),var(--solar-y,9%))!important}#root .sky-scene .moon,#root .moon-wish-trigger{top:max(var(--sky-nav-clearance,108px),var(--moon-display-y,10%))!important}

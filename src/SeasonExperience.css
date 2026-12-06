@@ -1,0 +1,71 @@
+
+#root>.season-experience{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;isolation:isolate}
+.season-wash{position:absolute;inset:0;opacity:.24;background:var(--season-wash,transparent)}
+:root[data-season=spring]{--season-wash:linear-gradient(155deg,#f6b4d8,transparent 75%);--season-accent:#e58eb3}
+:root[data-season=summer]{--season-wash:linear-gradient(155deg,#ffdf8e,transparent 75%);--season-accent:#efc45d}
+:root[data-season=rain]{--season-wash:linear-gradient(155deg,#688ea8,transparent 85%);--season-accent:#9fc8e4}
+:root[data-season=autumn]{--season-wash:linear-gradient(155deg,#e9a366,transparent 75%);--season-accent:#db955c}
+:root[data-season=winter]{--season-wash:linear-gradient(155deg,#b3d5fa,transparent 75%);--season-accent:#b9dcf6}
+.season-particle{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);opacity:.85;animation:seasonFloat var(--duration) var(--delay) linear infinite;filter:drop-shadow(0 1px 2px #263d5344)}
+.spring .season-particle{border-radius:75% 15% 75% 25%;background:linear-gradient(145deg,#fff0f6,#e697b7)}
+.summer .season-particle{width:6px;height:6px;border-radius:50%;background:#ffe8a0;box-shadow:0 0 8px #f9d778}
+.autumn .season-particle{background:linear-gradient(140deg,#e9b06d,#bc6c3d);border-radius:90% 0 90% 0}
+.autumn .season-particle:after{content:'';position:absolute;width:1px;height:85%;left:50%;background:#9f5f3544;transform:rotate(40deg)}
+.winter .season-particle{background:#d3edff;clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);filter:drop-shadow(0 0 4px #a9d8ff)}
+.rain .season-particle{width:2px;height:27px;background:linear-gradient(transparent,#80bed5);animation-name:seasonRain}
+@keyframes seasonFloat{0%{translate:0 -12vh;rotate:0deg;opacity:0}12%,82%{opacity:.85}100%{translate:var(--drift) 40vh;rotate:200deg;opacity:0}}
+@keyframes seasonRain{from{transform:translate(5vw,-18vh);opacity:0}20%{opacity:.75}to{transform:translate(-8vw,100vh);opacity:0}}
+.season-still .season-particle{animation:none;opacity:.45}
+.season-controls{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:14px 0 0;font-size:12px;color:var(--muted);max-width:100%;position:relative}
+.season-controls label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.season-controls select,.season-controls button{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px 10px;font:inherit;max-width:100%}
+.season-controls button[aria-pressed=true]{border-color:var(--season-accent);color:var(--accent)}
+.season-controls .season-volume input{width:84px;accent-color:var(--accent)}
+.season-description{flex-basis:100%;font-size:11px;line-height:1.4}
+@media(prefers-reduced-motion:reduce){.season-particle{animation:none!important;opacity:.5}}
+@media(max-width:650px){.season-controls{gap:4px 8px;margin-top:10px}.season-controls select{font-size:16px}.season-controls .season-volume{flex-basis:100%}}
+
+#root .rain .season-particle{top:-10%;width:1.5px;height:clamp(15px,2.6vh,29px);filter:none;animation:continuousGardenRain var(--duration) var(--delay) linear infinite;opacity:.44;background:linear-gradient(transparent,rgba(99,164,191,.72));will-change:transform} [data-theme=dark] #root .rain .season-particle{background:linear-gradient(transparent,rgba(181,219,245,.7))} @keyframes continuousGardenRain{0%{transform:translate3d(6vw,-5vh,0) rotate(9deg);opacity:0}9%,91%{opacity:.54}100%{transform:translate3d(-9vw,116vh,0) rotate(9deg);opacity:0}}#root .season-still.rain .season-particle{display:none}.ambient-shortcut{position:fixed!important;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));box-shadow:0 3px 12px #0002;font-size:12px!important}.ambient-shortcut:disabled{display:none}@media(max-width:480px){.ambient-shortcut span{display:none}}@media(prefers-reduced-motion:reduce){#root .rain .season-particle{display:none}}
+
+body>.ambient-shortcut{position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);min-height:44px;padding:8px 12px;font:inherit;cursor:pointer}body>.ambient-shortcut[aria-pressed=true]{color:var(--accent)}
+
+/* Active motion is resolved by React. Focus and an explicit pause remove the layer. */
+#root>.season-experience{z-index:1}
+#root>.season-experience:not(.season-still) .season-particle{animation:seasonTravel var(--duration) var(--delay) linear infinite!important;animation-play-state:running!important;will-change:transform,opacity;top:-8%;opacity:0}
+#root>.season-experience.rain:not(.season-still) .season-particle{display:block!important;animation-name:continuousGardenRain!important}
+#root>.season-experience.winter:not(.season-still) .season-particle{animation-name:seasonSnow!important}
+#root>.season-experience.summer:not(.season-still) .season-particle{animation-name:summerPollen!important}
+#root>.season-experience.autumn:not(.season-still) .season-particle{animation-name:autumnLeafTravel!important}
+@keyframes seasonTravel{0%{transform:translate3d(0,-6vh,0) rotate(0);opacity:0}8%,88%{opacity:.78}50%{transform:translate3d(var(--drift),55vh,0) rotate(155deg)}100%{transform:translate3d(calc(var(--drift)*1.5),116vh,0) rotate(330deg);opacity:0}}
+@keyframes seasonSnow{0%{transform:translate3d(0,0,0);opacity:0}10%,90%{opacity:.8}45%{transform:translate3d(var(--drift),54vh,0)}100%{transform:translate3d(0,118vh,0);opacity:0}}
+@keyframes summerPollen{0%{transform:translate3d(0,12vh,0) scale(.55);opacity:0}20%,80%{opacity:.55}60%{transform:translate3d(var(--drift),65vh,0) scale(1)}100%{transform:translate3d(calc(var(--drift)*2),106vh,0) scale(.65);opacity:0}}
+@keyframes autumnLeafTravel{0%{transform:translate3d(0,0,0) rotate(-20deg);opacity:0}9%,88%{opacity:.83}35%{transform:translate3d(var(--drift),40vh,0) rotate(100deg)}70%{transform:translate3d(calc(var(--drift)*-.5),80vh,0) rotate(235deg)}100%{transform:translate3d(var(--drift),116vh,0) rotate(360deg);opacity:0}}
+.summer-light{position:absolute;inset:0;pointer-events:none;background:linear-gradient(143deg,rgba(255,231,151,.24),transparent 45%),linear-gradient(128deg,transparent 28%,rgba(255,242,178,.13) 33%,transparent 39%);animation:summerLightBreathe 9s ease-in-out infinite alternate}
+@keyframes summerLightBreathe{from{opacity:.48;transform:translateX(-1vw)}to{opacity:1;transform:translateX(1vw)}}
+
+/* Limit seasonal motion to a garden-height band in both day and night. */
+#root>.season-experience{inset:auto 0 0;height:38vh;height:38dvh;overflow:hidden;mask-image:linear-gradient(to bottom,transparent,#000 19%,#000 94%);z-index:0}
+#root>.season-experience .season-wash{opacity:.09;background:linear-gradient(to top,var(--season-accent),transparent 95%)}
+[data-theme=dark] #root>.season-experience .season-wash{opacity:.035}
+#root>.season-experience .summer-light{display:none}
+#root>.season-experience:not(.season-still) .season-particle{top:-8%;animation-name:gardenPetalLow!important}
+#root>.season-experience.rain:not(.season-still) .season-particle{animation-name:gardenRainLow!important}
+#root>.season-experience.winter:not(.season-still) .season-particle{animation-name:gardenFrostLow!important}
+#root>.season-experience.summer:not(.season-still) .season-particle{animation-name:gardenPollenLow!important}
+#root>.season-experience.autumn:not(.season-still) .season-particle{animation-name:gardenLeafLow!important}
+@keyframes gardenPetalLow{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}12%,86%{opacity:.74}50%{transform:translate3d(var(--drift),19vh,0) rotate(120deg)}100%{transform:translate3d(calc(var(--drift)*1.4),44vh,0) rotate(280deg);opacity:0}}
+@keyframes gardenRainLow{0%{transform:translate3d(3vw,0,0) rotate(9deg);opacity:0}12%,85%{opacity:.56}100%{transform:translate3d(-4vw,44vh,0) rotate(9deg);opacity:0}}
+@keyframes gardenFrostLow{0%{transform:translate3d(0,0,0);opacity:0}12%,88%{opacity:.7}45%{transform:translate3d(var(--drift),19vh,0)}100%{transform:translate3d(0,44vh,0);opacity:0}}
+@keyframes gardenPollenLow{0%{transform:translate3d(0,40vh,0) scale(.6);opacity:0}18%,80%{opacity:.65}60%{transform:translate3d(var(--drift),20vh,0) scale(1)}100%{transform:translate3d(calc(var(--drift)*1.5),5vh,0) scale(.65);opacity:0}}
+@keyframes gardenLeafLow{0%{transform:translate3d(0,0,0) rotate(-20deg);opacity:0}10%,87%{opacity:.8}40%{transform:translate3d(var(--drift),15vh,0) rotate(90deg)}100%{transform:translate3d(calc(var(--drift)*-.5),44vh,0) rotate(260deg);opacity:0}}
+
+/* Garden effects begin at Project 1, never occupy the upper sky. */
+#root>.season-experience{inset:var(--season-band-top,62vh) 0 0;height:auto;mask-image:linear-gradient(to bottom,transparent,#000 12%,#000 94%)}
+#root>.season-experience.winter .season-particle{background:none;clip-path:none;width:calc(var(--size)*1.3);height:calc(var(--size)*1.3);color:#6796b8;filter:drop-shadow(0 0 2px #d5edff)}
+[data-theme=dark] #root>.season-experience.winter .season-particle{color:#e1f4ff;filter:drop-shadow(0 0 3px #8cbfe7)}
+#root .winter-crystal{display:block;width:100%;height:100%;overflow:visible}
+@keyframes gardenPetalLow{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}12%,86%{opacity:.74}50%{transform:translate3d(var(--drift),35vh,0) rotate(120deg)}100%{transform:translate3d(calc(var(--drift)*1.4),78vh,0) rotate(280deg);opacity:0}}
+@keyframes gardenRainLow{0%{transform:translate3d(3vw,0,0) rotate(9deg);opacity:0}12%,85%{opacity:.56}100%{transform:translate3d(-4vw,78vh,0) rotate(9deg);opacity:0}}
+@keyframes gardenFrostLow{0%{transform:translate3d(0,0,0) rotate(0);opacity:0}12%,88%{opacity:.7}45%{transform:translate3d(var(--drift),35vh,0) rotate(45deg)}100%{transform:translate3d(0,78vh,0) rotate(95deg);opacity:0}}
+@keyframes gardenPollenLow{0%{transform:translate3d(0,74vh,0) scale(.6);opacity:0}18%,80%{opacity:.65}60%{transform:translate3d(var(--drift),35vh,0) scale(1)}100%{transform:translate3d(calc(var(--drift)*1.5),5vh,0) scale(.65);opacity:0}}
+@keyframes gardenLeafLow{0%{transform:translate3d(0,0,0) rotate(-20deg);opacity:0}10%,87%{opacity:.8}40%{transform:translate3d(var(--drift),29vh,0) rotate(90deg)}100%{transform:translate3d(calc(var(--drift)*-.5),78vh,0) rotate(260deg);opacity:0}}
