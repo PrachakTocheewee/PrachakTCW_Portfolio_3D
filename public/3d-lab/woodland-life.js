@@ -16,9 +16,22 @@ export function buildWoodlandLife(parent,p,quality){
   part(g,sphere,body,-.23,-.012,0,.13,.025,.07);birds.push({g,wings,phase:i*2.399});
  }
  const count=quality==='Low'?8:quality==='High'?24:15;
- const wingShape=new T.Shape();wingShape.moveTo(0,0);wingShape.bezierCurveTo(.02,.23,.29,.32,.31,.11);wingShape.bezierCurveTo(.28,-.03,.13,-.16,0,0);const butterflyGeo=new T.ShapeGeometry(wingShape,8);butterflyGeo.rotateX(-Math.PI/2);
- for(let i=0;i<count;i++){const dragon=i%4===0,g=new T.Group();g.name=dragon?'Dragonfly':'Butterfly';root.add(g);const body=mat(dragon?0x284f43:0x33291c),wm=new T.MeshStandardMaterial({color:dragon?0xc2e3dd:[0xf1bb61,0xece4bd,0x92a4e1,0xd6906b][i%4],side:T.DoubleSide,transparent:dragon,opacity:dragon?.69:1,roughness:.65});
- part(g,sphere,body,0,0,0,dragon?.17:.075,.016,.017);const wings=[];for(const sign of [-1,1]){const pivot=new T.Group();g.add(pivot);const m=part(pivot,butterflyGeo,wm,0,0,0,dragon?.65:.48,1,sign*(dragon?1.05:.62));wings.push({pivot,sign})}insects.push({g,wings,dragon,phase:i*2.399})}
+ // Four wings per insect; original curved silhouettes and vertex-coloured markings.
+ function insectWing(dragon,hind){
+  const shape=new T.Shape();shape.moveTo(0,0);
+  if(dragon){shape.bezierCurveTo(.025,.12,.045,.26,.01,.34);shape.bezierCurveTo(-.035,.38,-.065,.23,-.055,.10);shape.quadraticCurveTo(-.04,.02,0,0);}
+  else if(hind){shape.bezierCurveTo(-.10,.045,-.16,.13,-.115,.19);shape.bezierCurveTo(-.06,.25,.045,.15,0,0);}
+  else{shape.bezierCurveTo(.07,.04,.17,.15,.12,.22);shape.bezierCurveTo(.065,.28,-.055,.21,-.045,.10);shape.quadraticCurveTo(-.035,.03,0,0);}
+  const geo=new T.ShapeGeometry(shape,12);geo.rotateX(Math.PI/2);const v=geo.attributes.position,colors=[];
+  for(let j=0;j<v.count;j++){const x=v.getX(j),z=v.getZ(j),r=Math.hypot(x,z),edge=T.MathUtils.smoothstep(r,dragon?.23:.15,dragon?.36:.24),stripe=.5+.5*Math.sin(x*52+z*23);const shade=dragon?.85+stripe*.15:1-edge*.70-(1-edge)*stripe*.12;colors.push(shade,shade,shade);v.setY(j,Math.sin(z*9)*.012);}
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();return geo;
+ }
+ const wingGeos=[insectWing(false,false),insectWing(false,true),insectWing(true,false),insectWing(true,true)];
+ for(let i=0;i<count;i++){const dragon=i%4===0,g=new T.Group();g.name=dragon?'Dragonfly':'Butterfly';root.add(g);
+ const body=mat(dragon?0x284f43:0x33291c),wm=new T.MeshStandardMaterial({color:dragon?0xc2e3dd:[0xf1bb61,0xece4bd,0x92a4e1,0xd6906b][i%4],vertexColors:true,side:T.DoubleSide,transparent:dragon,opacity:dragon?.58:1,depthWrite:!dragon,roughness:dragon?.28:.8});
+ part(g,sphere,body,-.035,0,0,dragon?.14:.065,.016,.017);part(g,sphere,body,.035,0,0,.038,.025,.024);part(g,sphere,eye,.075,.008,0,.022,.021,.024);
+ const wings=[];for(const sign of [-1,1]){const pivot=new T.Group();g.add(pivot);for(let j=0;j<2;j++){const w=part(pivot,wingGeos[(dragon?2:0)+j],wm,dragon?-.065*j:0,0,0,dragon?.75:.65,1,sign*(dragon?.72:.55));if(dragon)w.rotation.y=sign*(j?.45:-.15);}wings.push({pivot,sign});if(!dragon){const antenna=part(g,sphere,body,.092,.021,sign*.016,.039,.004,.004);antenna.rotation.y=-sign*.45;antenna.rotation.z=.45;}}
+ insects.push({g,wings,dragon,phase:i*2.399});}
  const animalCount=quality==='Low'?1:3;for(let i=0;i<animalCount;i++){const g=new T.Group();root.add(g);const squirrel=i===1,m=mat(squirrel?0x89613b:0x9d9380),light=mat(0xc9c2ae);g.name=squirrel?'Woodland squirrel':'Woodland rabbit';
  part(g,sphere,m,0,.16,0,.25,.17,.13);part(g,sphere,m,.19,.25,0,.12,.11,.10);for(const side of [-1,1]){const ear=part(g,sphere,m,.17,.39,side*.048,.043,squirrel?.09:.17,.033);ear.rotation.z=.12;part(g,sphere,light,.18,.39,side*.049,.018,squirrel?.055:.12,.023);part(g,sphere,m,-.11,.075,side*.12,.12,.05,.075)}
  const tail=part(g,sphere,m,-.26,.20,0,squirrel?.19:.085,squirrel?.25:.085,squirrel?.12:.085);tail.rotation.z=-.65;const legs=[];for(const sign of [-1,1]){part(g,sphere,eye,.246,.275,sign*.077,.015,.018,.012);const leg=new T.Group();leg.position.set(.13,.12,sign*.09);g.add(leg);part(leg,sphere,m,0,-.057,0,.034,.073,.035);part(leg,sphere,light,.025,-.11,0,.06,.024,.037);legs.push({leg,sign})}part(g,sphere,eye,.302,.23,0,.022,.019,.024);animals.push({g,phase:i*2.3,legs,tail,squirrel})}
@@ -28,6 +41,9 @@ export function buildWoodlandLife(parent,p,quality){
  parent.updateMatrixWorld(true);
  const perches=[],trunks=[];const mx=new T.Matrix4(),pos=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3(),axis=new T.Vector3();
  parent.traverse(o=>{if(!o.isInstancedMesh||! /tapered trunks and branches/i.test(o.name))return;for(let j=0;j<o.count;j++){o.getMatrixAt(j,mx);mx.decompose(pos,rot,scale);axis.set(0,1,0).applyQuaternion(rot);if(scale.y>.65&&Math.abs(axis.y)<.65&&pos.y>2.2&&pos.y<6.5){const v=pos.clone().addScaledVector(axis,scale.y*.20);v.y+=scale.x+.15;perches.push(v)}if(scale.y>1.8&&axis.y>.85&&pos.y<4){trunks.push({center:pos.clone(),axis:axis.clone(),length:scale.y,radius:scale.x})}}});
+ // Discover actual meadow flower centres using the existing instance scale signature.
+ const flowers=[];const inv=new T.Matrix4().copy(parent.matrixWorld).invert(),local=new T.Matrix4();
+ parent.traverse(o=>{if(!o.isInstancedMesh||o.geometry?.type!=='SphereGeometry')return;for(let j=0;j<o.count;j++){o.getMatrixAt(j,mx);mx.decompose(pos,rot,scale);if(Math.abs(scale.y-.028)>.0001||scale.x<.035||scale.x>.055||Math.abs(scale.x-scale.z)>.0001)continue;local.multiplyMatrices(inv,o.matrixWorld);const v=pos.clone().applyMatrix4(local);if(v.y>.20&&v.y<.85&&Math.pow((v.x-p[0])/(p[2]+.4),2)+Math.pow((v.z-p[1])/(p[3]+.4),2)>1)flowers.push(v);if(flowers.length>=240)break;}});
  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  const owl=new T.Group();owl.name='Night owl';root.add(owl);const om=mat(0x76624e),face=mat(0xc7b69a),iris=mat(0xd3a347);
  part(owl,sphere,om,0,.23,0,.19,.27,.17);part(owl,sphere,om,.04,.48,0,.19,.17,.19);
@@ -39,7 +55,10 @@ export function buildWoodlandLife(parent,p,quality){
   birds.forEach(({g,wings,phase},i)=>{g.visible=!night;const a=t*.13+phase,x=Math.cos(a)*(11+i*.6),z=Math.sin(a)*(9+i*.4);g.position.set(x,5.8+i*.21+Math.sin(a*2)*.62,z);g.rotation.y=-Math.atan2(Math.cos(a)*(9+i*.4),-Math.sin(a)*(11+i*.6));const flap=.5+.5*Math.sin(t*.62+phase);wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=sign*Math.sin(t*12+phase)*.75*flap;tip.rotation.x=sign*Math.sin(t*12+phase-.7)*.36*flap});g.rotation.z=Math.sin(a*2)*.07;g.rotation.x=.12*Math.sin(a);
    if(perches.length&&i%3===0){const perch=perches[(i*17)%perches.length],cycle=(t+phase*3)%38,blend=cycle<8?0:cycle<14?smooth((cycle-8)/6):cycle<28?1:cycle<34?1-smooth((cycle-28)/6):0;const fly=g.position.clone();fly.y=Math.max(fly.y,perch.y+1.4);g.position.copy(fly).lerp(perch,blend);g.position.y+=Math.sin(blend*Math.PI)*.65;g.rotation.z*=1-blend;g.rotation.x*=1-blend;wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=T.MathUtils.lerp(pivot.rotation.x,sign*1.38,blend);tip.rotation.x*=1-blend;});}
   });
-  insects.forEach(({g,wings,dragon,phase},i)=>{g.visible=!night;const a=t*(dragon?.65:.26)+phase,rx=p[2]+(dragon?-.12:2.15),rz=p[3]+(dragon?-.08:2.0);g.position.set(p[0]+Math.cos(a)*rx,.42+i%4*.17+Math.sin(a*3+phase)*.22,p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);wings.forEach(({pivot,sign})=>pivot.rotation.x=sign*Math.sin(t*(dragon?36:13)+phase)*.92)});
+  insects.forEach(({g,wings,dragon,phase},i)=>{g.visible=!night;const a=t*(dragon?.48:.20)+phase,rx=p[2]+(dragon?-.35:2.15),rz=p[3]+(dragon?-.35:2.0);g.position.set(p[0]+Math.cos(a)*rx,.55+i%4*.12+Math.sin(a*3+phase)*.15,p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);
+   let rest=0;if(!dragon&&flowers.length){const cycle=(t+phase*5)%24,flower=flowers[(i*17)%flowers.length];rest=cycle<8?0:cycle<12?smooth((cycle-8)/4):cycle<19?1:cycle<23?1-smooth((cycle-19)/4):0;const target=flower.clone();target.y+=.048;g.position.lerp(target,rest);g.position.y+=Math.sin(rest*Math.PI)*.30;}
+   wings.forEach(({pivot,sign})=>{const flap=Math.sin(t*(dragon?29:12)+phase)* (dragon?.34:.90);pivot.rotation.x=sign*T.MathUtils.lerp(flap,1.12+.08*Math.sin(t*2+phase),rest);});});
+
   animals.forEach(({g,phase,legs,tail,squirrel},i)=>{g.visible=!night;const cycle=(t+phase*4)%18,travel=Math.min(cycle,12),a=(Math.floor((t+phase*4)/18)*12+travel)*.045+phase,rx=11.5,rz=9.5,moving=cycle<12,hop=moving?Math.pow(Math.max(0,Math.sin(travel*5)),1.4):0;g.position.set(Math.cos(a)*rx,.015+hop*(squirrel?.065:.13),Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);g.rotation.z=moving?Math.cos(travel*5)*.12:Math.sin(t*2+phase)*.025;legs.forEach(({leg,sign})=>leg.rotation.z=moving?Math.sin(travel*5+sign*.5)*.48:0);tail.rotation.z=-.65+Math.sin(t*3+phase)*.14;
    if(squirrel&&trunks.length){const tr=trunks[0],u=(t+phase)%24,climb=u<8?smooth(u/8):u<16?1:1-smooth((u-16)/8),h=.18+climb*tr.length*.75,az=t*.16;const center=tr.center.clone().addScaledVector(tr.axis,h-tr.length*.5);g.position.set(center.x+Math.cos(az)*(tr.radius+.16),center.y,center.z+Math.sin(az)*(tr.radius+.16));g.rotation.set(0,-az,Math.PI/2);legs.forEach(({leg,sign})=>leg.rotation.z=Math.sin(t*7+sign*1.5)*.4);}
   });
