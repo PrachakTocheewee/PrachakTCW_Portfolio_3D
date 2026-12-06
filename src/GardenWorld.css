@@ -1,0 +1,69 @@
+
+/* Each encounter has its own normal-flow row; no interactive creature covers content. */
+.garden-encounter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;min-height:48px;margin:0 0 12px;padding:2px 4px;color:var(--muted)}
+.encounter-visitors{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.encounter-token,.encounter-next{display:grid;place-items:center;width:44px;height:44px;border:1px solid transparent;border-radius:12px;background:transparent;padding:0;font-size:23px;line-height:1}
+.encounter-token span{display:block;filter:drop-shadow(0 2px 3px #334d5422)}
+.encounter-next{font-size:18px;color:var(--muted)}
+.encounter-token:focus-visible,.encounter-next:focus-visible{border-color:var(--accent)}
+.encounter-message{font-size:11px;line-height:1.4;flex:1 1 140px;min-width:0;overflow-wrap:anywhere;text-align:right}
+[data-motion=playing] .token-found span{animation:tokenDiscovery .6s ease-out}
+@keyframes tokenDiscovery{0%,100%{transform:scale(1)}35%{transform:scale(1.2) translateY(-3px)}}
+@media(hover:hover) and (pointer:fine){.encounter-token:hover,.encounter-next:hover{background:var(--surface2);border-color:var(--line)}}
+.hero-garden-trail{grid-column:1/-1;min-width:0}
+.hero-garden-trail .garden-encounter{margin:0}
+.garden-guide{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12px;color:var(--muted)}
+.garden-guide a{color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding-block:5px}
+.garden-water-reflection{position:absolute;left:50%;bottom:90px;width:min(280px,65%);height:30px;transform:translateX(-50%);pointer-events:none;z-index:1;overflow:hidden;background:radial-gradient(ellipse,#ceeef99c,transparent 70%)}
+.garden-water-reflection.dark{background:radial-gradient(ellipse,#b4d2ff60,transparent 70%)}
+.garden-water-reflection i{display:block;height:2px;width:65%;margin:5px auto;background:linear-gradient(90deg,transparent,#f6faff85,transparent);border-radius:50%;animation:waterGlimmer 4s ease-in-out infinite alternate}
+.garden-water-reflection i:nth-child(2){width:45%;animation-delay:-1.2s}.garden-water-reflection i:nth-child(3){width:80%;animation-delay:-2.4s}
+@keyframes waterGlimmer{to{transform:scaleX(.75);opacity:.35}}
+.garden-water-reflection.still i{animation:none}
+.world-journal{position:fixed;z-index:25;right:max(10px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));width:48px;pointer-events:none}
+.world-journal-trigger,.world-journal-panel{pointer-events:auto}
+.world-journal-trigger{width:48px;height:48px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--accent);box-shadow:0 4px 16px #0002;display:grid;align-content:center;justify-items:center;gap:0;padding:3px}
+.world-journal-trigger span{font-size:19px;line-height:1}.world-journal-trigger small{font-size:10px;line-height:1.3;color:var(--muted)}
+.world-journal-panel{position:absolute;right:0;bottom:54px;width:min(310px,calc(100vw - 32px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-height:min(410px,calc(100dvh - 140px - env(safe-area-inset-bottom,0px)));overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 32px #0003;padding:12px;display:grid;gap:8px;font-size:13px}
+.journal-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.journal-heading button{min-width:44px;min-height:44px;font-size:22px;border:0;background:transparent;color:var(--text)}
+.world-journal-panel progress{width:100%;accent-color:var(--accent);height:7px}.world-journal-panel small{display:block;font-size:11px;color:var(--muted)}
+.journal-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.journal-actions button,.world-journal-panel>button{background:var(--surface2);border:1px solid var(--line);padding:6px 10px;border-radius:8px;min-height:36px}.journal-actions a{color:var(--accent);text-decoration:underline}
+.journal-items,.journal-badges{list-style:none;margin:0;padding:0;display:grid;gap:4px}.journal-items li{display:flex;align-items:center;gap:9px;padding:4px 0;border-bottom:1px solid var(--line)}.journal-item-icon{width:25px;text-align:center;flex-shrink:0;font-size:18px}.journal-items b{font-size:12px;font-weight:600}
+.growing-garden{height:48px;display:flex;align-items:flex-end;justify-content:space-around;gap:2px;overflow:hidden;background:linear-gradient(transparent,var(--surface2));border-bottom:1px solid var(--line);border-radius:8px}.growing-garden span{display:grid;align-content:end;min-width:0;height:var(--plant-h);font-size:15px;color:var(--line)}.growing-garden .garden-grown{color:var(--mint);font-size:19px}
+.journal-notice:not(:empty){position:absolute;bottom:53px;right:0;width:max-content;max-width:min(235px,65vw);padding:5px 8px;border-radius:8px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:11px;pointer-events:none}
+.world-journal-panel~.journal-notice{display:none}
+#root>.footer-landscape .footer{padding-right:64px}
+@media(max-width:1100px){#root>main,#root>.garden-trail{scroll-margin-bottom:60px}.world-journal{bottom:max(8px,env(safe-area-inset-bottom,0px));right:max(8px,env(safe-area-inset-right,0px))}#root>main{padding-bottom:12px}}
+@media(max-width:650px){.hero-garden-trail .garden-guide{gap:4px 9px}.garden-encounter{gap:2px 8px;margin-bottom:8px}.encounter-message{text-align:left;font-size:11px}.world-journal-panel{max-height:min(380px,calc(100dvh - 132px - env(safe-area-inset-bottom,0px)))}}
+@media(orientation:landscape) and (max-height:600px){.world-journal-panel{max-height:calc(100dvh - 82px - env(safe-area-inset-bottom,0px))}.garden-water-reflection{bottom:82px}.hero-garden-trail{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.garden-water-reflection i,.token-found span{animation:none!important}}
+
+.skill-constellation{max-width:420px;margin:0 auto 12px;text-align:center;color:var(--accent);padding:4px 12px}
+.skill-star-map{position:relative;height:94px;max-width:340px;margin:auto}
+.skill-star-map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.skill-star-map button{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;display:grid;place-items:center;padding:0}
+.skill-star-map .star-connected{color:#e4d8ff;text-shadow:0 0 12px #afcaff}
+.skill-constellation small{font-size:11px}
+.passing-visitor{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.passing-visitor span{position:absolute;display:block;font-size:22px;filter:drop-shadow(0 0 7px #ffffff44)}
+.passing-visitor .bird{top:20%;left:0;animation:birdAcross 6.5s linear both}
+.passing-visitor .lantern{bottom:10%;left:76%;animation:lanternFloat 6.5s ease-in-out both}
+@keyframes birdAcross{from{transform:translate(-40px,15px);opacity:0}10%,85%{opacity:.8}to{transform:translate(105vw,-45px);opacity:0}}
+@keyframes lanternFloat{from{transform:translate(0,0);opacity:0}15%,80%{opacity:.7}to{transform:translate(-35px,-80vh);opacity:0}}
+[data-motion=playing] .token-lantern.token-found span{animation:lanternDiscovery .8s ease-out}
+@keyframes lanternDiscovery{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px);filter:drop-shadow(0 0 12px #fff5a6)}}
+[data-motion=playing] .token-firefly.token-found span,[data-motion=playing] .token-crystal.token-found span{animation:magicGlow .8s ease-out}
+@keyframes magicGlow{0%,100%{filter:drop-shadow(0 0 2px #d2e6ff)}50%{filter:drop-shadow(0 0 12px #d2e6ff);transform:scale(1.24)}}
+@media(max-width:650px){.skill-star-map{height:94px;margin-inline:6px}.passing-visitor span{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.passing-visitor{display:none}.token-found span{animation:none!important}}
+
+/* Season-exclusive discoveries remain small, accessible and in normal flow. */
+.seasonal-token{color:var(--season-accent);border-color:color-mix(in srgb,var(--season-accent) 45%,transparent);background:color-mix(in srgb,var(--season-accent) 8%,transparent)}
+.seasonal-token span{filter:drop-shadow(0 0 5px var(--season-accent))}
+[data-motion=playing] .seasonal-token.token-found span{animation:seasonalDiscover .9s ease-out both}
+@keyframes seasonalDiscover{0%,100%{transform:scale(1)}35%{transform:translateY(-5px) scale(1.22);filter:drop-shadow(0 0 12px var(--season-accent))}65%{transform:translateY(1px) scale(1.07)}}
+[data-motion=playing] .seasonal-rain.token-found span{animation:rainSpirit .85s ease-out both}
+@keyframes rainSpirit{0%,100%{transform:scale(1)}45%{transform:translateY(-3px) scale(1.18);filter:drop-shadow(0 0 12px #8bcadf)}}
+@media(prefers-reduced-motion:reduce){.seasonal-token.token-found span{animation:none!important}}
+
+.journal-backup{display:grid;gap:8px;padding:12px 0;border-block:1px solid var(--line);min-width:0}.journal-backup .journal-actions{display:flex;flex-wrap:wrap;gap:8px}.journal-backup button{min-height:44px}.journal-backup small{overflow-wrap:anywhere}

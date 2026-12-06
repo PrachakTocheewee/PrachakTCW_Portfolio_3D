@@ -1,0 +1,126 @@
+
+.elegant-koi{margin:0 auto 12px;width:100%;min-width:0;max-width:1000px;border:1px solid var(--line);border-radius:22px;background:var(--surface);padding:clamp(10px,2vw,22px);overflow:hidden}
+.koi-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}.koi-heading strong{font-size:clamp(15px,2vw,20px);display:block;color:var(--text)}.koi-heading small,.elegant-koi figcaption{font-size:12px;color:var(--muted)}.koi-heading button{border:1px solid var(--line);background:var(--surface2);color:var(--accent);border-radius:10px;min-height:44px;padding:6px 12px;font:inherit;font-size:12px}
+.elegant-koi>svg{display:block;width:100%;height:auto;max-width:none;touch-action:pan-y;cursor:pointer}
+.elegant-koi figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;padding:4px 4px 0}
+.koi-tail{transform-origin:-31px 0;animation:koiWag .65s ease-in-out infinite alternate}.elegant-koi.dark .koi-tail{animation-duration:1.1s}
+@keyframes koiWag{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.pond-caustics{animation:pondLight 12s ease-in-out infinite alternate}@keyframes pondLight{to{transform:translate(16px,9px);opacity:.14}}
+.pond-bubble{animation:bubbleGlint 4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}@keyframes bubbleGlint{to{opacity:.08;transform:translateY(-6px)}}
+.koi-ripple{animation:koiWaterRing 1.5s ease-out both;transform-origin:0 0}.koi-ripple.delayed{animation-delay:.18s}@keyframes koiWaterRing{from{transform:scale(.6);opacity:.85}to{transform:scale(5);opacity:0}}
+.lotus-petal{transform:scale(.38,.5);transform-origin:0 0;transition:transform 6s cubic-bezier(.2,.8,.2,1) var(--bloom-delay)}.lotus-heart{opacity:0;transition:opacity 3s ease calc(var(--bloom-delay) + 2s)}.lotus-bloomed .lotus-petal{transform:scale(1)}.lotus-bloomed .lotus-heart{opacity:1}
+.koi-still .koi-tail,.koi-still .pond-caustics,.koi-still .pond-bubble{animation-play-state:paused}.koi-still .lotus-petal,.koi-still .lotus-heart{transition:none}
+#root>.garden-trail .garden-trail-panel{max-width:1000px}.garden-trail .garden-mini-world{grid-template-columns:1fr}.garden-trail .garden-mini-creatures{max-width:220px;margin:auto}
+@media(max-width:650px){.elegant-koi{padding:9px;border-radius:16px}.koi-heading small,.elegant-koi figcaption{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.koi-tail,.pond-caustics,.pond-bubble,.koi-ripple{animation:none!important}.lotus-petal,.lotus-heart{transition:none!important}}
+
+.koi-actions{display:flex;flex-wrap:wrap;gap:5px}
+#root .elegant-koi.pond-zoom{position:fixed;inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));width:auto;max-width:none;height:auto;z-index:60;display:flex;flex-direction:column;justify-content:center;margin:0;box-shadow:0 0 0 100vmax #081620b0;overflow:auto}.pond-zoom>svg{max-height:calc(100dvh - 145px);object-fit:contain;flex-shrink:1;min-height:100px}
+.pond-surface-light{animation:pondLight 9s ease-in-out infinite alternate}.pond-waterfall{animation:waterfallShimmer 1.6s ease-in-out infinite alternate}@keyframes waterfallShimmer{to{opacity:.42;translate:0 3px}}
+.pond-rain-ring{transform-box:fill-box;transform-origin:center;animation:pondRain 2.2s linear infinite}@keyframes pondRain{0%{scale:.2;opacity:.7}100%{scale:3;opacity:0}}
+.pond-floating-leaf{animation:pondLeaf 7s ease-in-out infinite alternate;transform-origin:center;transform-box:fill-box}@keyframes pondLeaf{to{translate:12px 6px;rotate:16deg}}
+.lotus-bloomed .outer{animation:lotusSway 5s 9s ease-in-out infinite alternate}@keyframes lotusSway{to{transform:scale(.98,1.05)}}
+.koi-still .pond-waterfall,.koi-still .pond-season-mote,.koi-still .pond-surface-light,.koi-still .lotus-bloomed .outer,.pond-saver .pond-waterfall,.pond-saver .pond-season-mote,.pond-saver .pond-surface-light,.pond-saver .lotus-bloomed .outer{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.pond-waterfall,.pond-season-mote,.pond-surface-light,.lotus-bloomed .outer{animation:none!important}}
+
+html.pond-camera-open #root>.garden-trail{z-index:70}
+html.pond-camera-open{overflow:hidden}
+.pond-saver .koi-ripple{animation:none;opacity:.3}
+
+.koi-light-trail{filter:drop-shadow(0 0 4px #70f5e3)}.pond-moonflower{transform-box:fill-box;transform-origin:center;animation:moonflowerBloom 8s ease both;filter:drop-shadow(0 0 4px #b3d8ff)}@keyframes moonflowerBloom{from{scale:.25;opacity:.3}to{scale:1;opacity:1}}.koi-still .pond-moonflower{animation:none}.pond-saver .koi-light-trail{display:none}@media(prefers-reduced-motion:reduce){.pond-moonflower{animation:none}}
+
+/* Individual tail rhythms and softer pond lighting. */
+.koi-tail{animation-duration:var(--wag,.85s);animation-delay:var(--wag-delay,0s)}.elegant-koi.dark .koi-tail{animation-duration:calc(var(--wag,.85s)*1.35)}@keyframes koiWag{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}.elegant-koi>svg{border-radius:14px;background:radial-gradient(ellipse at 50% 50%,#83b9a933,transparent 74%)}.elegant-koi.dark>svg{background:radial-gradient(ellipse at 50% 50%,#44677933,transparent 74%)}.koi-still .pond-floating-leaf,.koi-still .pond-rain-ring,.pond-saver .pond-floating-leaf,.pond-saver .pond-rain-ring{animation-play-state:paused!important}
+
+.real-lily-pad{animation:lilyDrift 6.5s var(--pad-delay,0s) ease-in-out infinite alternate;transform-origin:center;transform-box:fill-box}@keyframes lilyDrift{to{translate:1.8px -1.2px;rotate:2deg}}.koi-still .real-lily-pad,.pond-saver .real-lily-pad{animation-play-state:paused!important}.koi-swimmer{transition:none!important}.elegant-koi .koi-light-trail{filter:none}@media(prefers-reduced-motion:reduce){.real-lily-pad{animation:none!important}}
+
+.shore-sway{transform-box:fill-box;transform-origin:center bottom;animation:shoreBreeze 7s var(--shore-delay,0s) ease-in-out infinite alternate}.shore-reflection{animation:shoreReflection 8s ease-in-out infinite alternate}@keyframes shoreBreeze{from{rotate:-1.5deg}to{rotate:2deg}}@keyframes shoreReflection{to{opacity:.55;translate:2px 3px}}.koi-still .shore-sway,.koi-still .shore-reflection,.pond-saver .shore-sway,.pond-saver .shore-reflection{animation-play-state:paused!important}@media(prefers-reduced-motion:reduce){.shore-sway,.shore-reflection{animation:none!important}}
+
+.koi-swimmer{cursor:pointer}.stone-lantern-lit{filter:drop-shadow(0 0 7px #ffcc70)}.sakura-petal-fall,.sakura-petal-drift,.sakura-contact-ring{transform-box:fill-box;transform-origin:center;animation-duration:var(--petal-time);animation-delay:var(--petal-delay);animation-iteration-count:infinite;animation-timing-function:linear}.sakura-petal-fall{animation-name:petalFall}.sakura-petal-drift{animation-name:petalDrift}.sakura-contact-ring{animation-name:petalTouch}.koi-still .sakura-petal-arrival{display:none}@keyframes petalFall{0%{transform:translate(var(--petal-x),-180px) rotate(0);opacity:0}6%{opacity:1}42%{transform:translate(0,0) rotate(200deg);opacity:1}43%,100%{opacity:0}}@keyframes petalDrift{0%,41%{opacity:0;transform:translate(0,0)}42%,86%{opacity:.9}100%{transform:translate(20px,8px) rotate(70deg);opacity:0}}@keyframes petalTouch{0%,41%{opacity:0;transform:scale(.3)}42%{opacity:.7}54%,100%{opacity:0;transform:scale(2.6)}}@media(prefers-reduced-motion:reduce){.sakura-petal-arrival{display:none}}
+
+@keyframes petalFall{0%{transform:translate(calc(var(--petal-x) + var(--pond-wind,0px)),-180px) rotate(0);opacity:0}6%{opacity:1}42%{transform:translate(0,0) rotate(200deg);opacity:1}43%,100%{opacity:0}}
+
+/* Shared pond/footer frame; no global wrap or contact-card changes. */
+#root{--garden-frame-max:none;--garden-frame-width:90%}
+@media(max-width:650px){#root{--garden-frame-width:94%}}
+#root>.garden-trail.wrap{width:100%;max-width:none;padding-inline:0;margin-inline:auto}
+#root>.footer-landscape>.footer{width:var(--garden-frame-width);max-width:var(--garden-frame-max);margin-inline:auto}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom){width:var(--garden-frame-width);max-width:var(--garden-frame-max);padding:0;border:0;border-radius:24px;box-shadow:none;background:radial-gradient(ellipse at 50% 52%,rgba(157,199,142,.24) 0%,rgba(168,207,154,.12) 48%,transparent 76%);overflow:visible;isolation:isolate;margin:8px auto 0}
+#root>.garden-trail>.elegant-koi.dark:not(.pond-zoom){background:radial-gradient(ellipse at 50% 52%,rgba(57,103,89,.36) 0%,rgba(46,84,76,.18) 48%,transparent 76%)}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom)>svg{background:none;border-radius:0;width:100%;height:auto;max-width:none;overflow:hidden}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom) .koi-heading,#root>.garden-trail>.elegant-koi:not(.pond-zoom) figcaption{padding:8px clamp(8px,2vw,20px);border-radius:16px;background:color-mix(in srgb,var(--surface) 78%,transparent);box-shadow:none}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom) .koi-heading{margin-bottom:4px}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom) figcaption{margin-top:4px}
+#root>.garden-trail>.garden-trail-bar{padding-inline:18px}
+#root>.garden-trail>.garden-trail-panel{width:var(--garden-frame-width)}
+@media(max-width:650px){#root>.garden-trail>.elegant-koi:not(.pond-zoom){padding:4px 0 0;border-radius:16px}#root>.garden-trail>.elegant-koi:not(.pond-zoom) .koi-heading,#root>.garden-trail>.elegant-koi:not(.pond-zoom) figcaption{padding:8px 10px}}
+
+/* The landscape stays wide at browser zoom levels and on ultrawide monitors. */
+#root>.garden-trail>.elegant-koi:not(.pond-zoom)>svg{width:100%;height:auto;aspect-ratio:860/480}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom) .koi-heading,#root>.garden-trail>.elegant-koi:not(.pond-zoom) figcaption{width:100%;box-sizing:border-box}
+[data-focus=on] #root>.footer-landscape>.footer{width:calc(100% - 36px);max-width:1320px}
+#root>.footer-landscape{margin-top:0}
+
+/* Garden Connect draft: the pond and planting meadow share a centred path. */
+#root{--garden-path-edge:#958c70;--garden-path-fill:#d0c4a3;--garden-ground:#a8cb80}
+[data-theme=dark] #root{--garden-path-edge:#52615e;--garden-path-fill:#78837c;--garden-ground:#345b4f}
+[data-theme=light][data-season=winter] #root{--garden-ground:#d6e0dd}
+[data-theme=light][data-season=autumn] #root{--garden-ground:#c9b779}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom){display:flex;flex-direction:column;gap:0;background:linear-gradient(180deg,transparent 30%,var(--garden-ground) 100%);border-radius:0;margin-bottom:0}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom) .koi-heading{order:0}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom) figcaption{order:1;margin:0 0 4px}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom)>svg{order:2;flex:none}
+#root>.garden-trail:has(.elegant-koi:not(.pond-zoom))+.footer-landscape{margin-top:0}
+
+.pond-camera-placeholder{flex:none;width:var(--garden-frame-width,90%);max-width:var(--garden-frame-max,none);margin-inline:auto;pointer-events:none}html.pond-camera-open{overscroll-behavior:none}#root .elegant-koi.pond-zoom{overscroll-behavior:contain;justify-content:flex-start;padding:clamp(8px,1.4vw,20px);max-height:calc(100dvh - 24px)}#root .elegant-koi.pond-zoom>svg{flex:1 1 auto;min-height:100px;max-height:none;height:auto;width:100%;touch-action:manipulation}#root .elegant-koi.pond-zoom .koi-heading,#root .elegant-koi.pond-zoom figcaption{flex:none}@media(max-height:500px){#root .elegant-koi.pond-zoom .koi-heading{gap:4px}#root .elegant-koi.pond-zoom>svg{min-height:80px}}
+
+.pond-dragon-active[data-dragon-fish="0"] [data-koi-index="0"],.pond-dragon-active[data-dragon-fish="1"] [data-koi-index="1"],.pond-dragon-active[data-dragon-fish="2"] [data-koi-index="2"],.pond-dragon-active[data-dragon-fish="3"] [data-koi-index="3"],.pond-dragon-active[data-dragon-fish="4"] [data-koi-index="4"],.pond-dragon-active[data-dragon-fish="5"] [data-koi-index="5"]{opacity:0;pointer-events:none}
+.dragon-choice{max-width:100%;min-width:0;font:inherit;color:inherit;background:var(--card-bg,#f4f7ef);border:1px solid currentColor;border-radius:8px;padding:4px 7px}.dark .dragon-choice{background:#243942;color:#e8f1ef}
+/* Dragon Gate uses SVG transform attributes and a bounded frame loop. */
+.dragon-gate{pointer-events:none}
+
+/* Camera fits safe-area insets after rotation; decorative water layers must not intercept koi taps. */
+#root .elegant-koi.pond-zoom{box-sizing:border-box;max-height:none}
+.elegant-koi :is(.pond-surface-light,.pond-sky-reflection,.pond-waterfall,.pond-rain-ring,.pond-floating-leaf,.pond-bubble,.koi-ripple,.pond-caustics,.koi-light-trail,.sakura-petal-arrival){pointer-events:none}
+
+.elegant-koi .pond-sky-reflection,.elegant-koi .pond-surface-light,.elegant-koi .pond-waterfall{pointer-events:none}
+
+/* Keep the camera backdrop bounded to the viewport, rather than a 100vmax shadow surface. */
+html.pond-camera-open #root>.garden-trail::before{content:"";position:fixed;inset:0;background:#081620b0;pointer-events:none;z-index:59}
+#root .elegant-koi.pond-zoom{box-shadow:none}
+/* Avoid costly SVG filter surfaces on compact screens, preserving all six moving fish and water layers. */
+@media(max-width:932px){.elegant-koi .pond-moonflower,.elegant-koi .stone-lantern-lit{filter:none}.elegant-koi>svg{contain:paint}}
+
+/* Original garden layout: animated water details and material highlights only. */
+.cascade-stream{animation:cascadeFlow var(--flow-time,1s) var(--flow-delay,0s) linear infinite}
+@keyframes cascadeFlow{from{stroke-dashoffset:36}to{stroke-dashoffset:0}}
+.cascade-foam{animation:cascadeFoam var(--foam-time,1.3s) var(--foam-delay,0s) ease-in-out infinite alternate}
+@keyframes cascadeFoam{from{opacity:.25}to{opacity:.8}}
+.cascade-spray{animation:cascadeSpray var(--foam-time,1s) var(--foam-delay,0s) ease-out infinite}
+@keyframes cascadeSpray{0%{transform:translate(0,0);opacity:.1}25%{opacity:.68}70%{transform:translate(var(--spray-x),var(--spray-y));opacity:.45}100%{transform:translate(var(--spray-x),3px);opacity:0}}
+.cascade-impact-ring{transform-origin:0 0;animation:cascadeImpact 2.8s linear infinite}
+@keyframes cascadeImpact{0%{transform:scale(.83,.6);opacity:.58}100%{transform:scale(1.75,3.3);opacity:0}}
+.stone-lantern-lit,.lantern-halo{animation:lanternFlicker 3.7s ease-in-out infinite}
+@keyframes lanternFlicker{0%,100%{opacity:.94}17%{opacity:.81}32%{opacity:1}48%{opacity:.88}64%{opacity:.98}83%{opacity:.85}}
+.lantern-halo{animation-name:lanternHalo}
+@keyframes lanternHalo{0%,100%{opacity:.10}17%{opacity:.075}32%{opacity:.16}48%{opacity:.10}64%{opacity:.14}83%{opacity:.09}}
+.koi-still :is(.cascade-stream,.cascade-foam,.cascade-spray,.cascade-impact-ring,.stone-lantern-lit,.lantern-halo),.pond-saver :is(.cascade-stream,.cascade-foam,.cascade-spray,.cascade-impact-ring,.stone-lantern-lit,.lantern-halo){animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.cascade-stream,.cascade-foam,.cascade-spray,.cascade-impact-ring,.stone-lantern-lit,.lantern-halo{animation:none!important}}
+
+/* Three travelling sheets, rather than individually flickering white dashes. */
+.cascade-flow-sheet{animation:cascadeSheetTravel var(--flow-time,.6s) var(--flow-delay,0s) linear infinite;pointer-events:none}
+.cascade-flow-sheet .cascade-stream{animation:none;stroke-dasharray:none}
+@keyframes cascadeSheetTravel{from{transform:translateY(calc(-1 * var(--flow-travel)))}to{transform:translateY(0)}}
+.koi-still .cascade-flow-sheet{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.cascade-flow-sheet{animation:none!important}}
+
+.pond-bed-caustics{animation:bedLightDrift 9s ease-in-out infinite alternate;pointer-events:none}.pond-surface-shimmer{animation:surfaceLightDrift 5s ease-in-out infinite alternate;pointer-events:none}.pond-bank-reflections{animation:bankLightDrift 7s ease-in-out infinite alternate;pointer-events:none}@keyframes bedLightDrift{from{transform:translate(-3px,1px);opacity:.15}to{transform:translate(5px,-2px);opacity:.32}}@keyframes surfaceLightDrift{from{transform:translate(-5px,0);opacity:.58}to{transform:translate(7px,2px);opacity:.95}}@keyframes bankLightDrift{to{transform:translate(3px,2px);opacity:.68}}.koi-still :is(.pond-bed-caustics,.pond-surface-shimmer,.pond-bank-reflections),.pond-saver :is(.pond-bed-caustics,.pond-surface-shimmer,.pond-bank-reflections){animation-play-state:paused!important}@media(prefers-reduced-motion:reduce){.pond-bed-caustics,.pond-surface-shimmer,.pond-bank-reflections{animation:none!important}}
+
+/* Clear-water review: pale water, restrained surface details and independently moving vertical streams. */
+.pond-surface-shimmer{animation-duration:8s}.pond-bank-reflections{opacity:.75}.cascade-flow-sheet{will-change:auto}.cascade-flow-sheet .cascade-stream{stroke-linecap:round}
+
+/* Keep optional shore/surface animation from competing with the Dragon Gate scene on constrained mobile browsers. */
+@media(max-width:932px){.pond-dragon-active :is(.shore-sway,.real-lily-pad,.cascade-flow-sheet,.cascade-foam,.cascade-spray,.cascade-impact-ring,.pond-surface-shimmer,.pond-bank-reflections,.pond-bubble,.pond-floating-leaf,.pond-rain-ring,.lantern-halo,.stone-lantern-lit){animation-play-state:paused!important}.pond-dragon-active .dragon-gate{pointer-events:none}}
+
+/* The waterfall uses the existing visible pond frame loop and SVG user-space coordinates, not CSS transform animation. */
+#root .elegant-koi .cascade-flow-sheet{animation:none!important;pointer-events:none}
