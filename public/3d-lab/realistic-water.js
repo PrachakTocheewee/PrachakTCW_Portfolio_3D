@@ -45,7 +45,20 @@ export function buildKoiSchool(parent,p,quality){
     if(j<segments&&k<rings){const b=j*(rings+1)+k;indices.push(b,b+1,b+rings+1,b+1,b+rings+2,b+rings+1)}
    }}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
-  const skin=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.34,clearcoat:.35,clearcoatRoughness:.3,side:T.DoubleSide});const body=new T.Mesh(geo,skin);body.frustumCulled=false;g.add(body);
+  // Seamless procedural overlapping scales in body UV space; no external textures.
+  const uv=[];for(let j=0;j<=segments;j++)for(let k=0;k<=rings;k++)uv.push(j/segments,k/rings);
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const skin=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.39,clearcoat:.42,clearcoatRoughness:.28,side:T.DoubleSide});
+  if(quality!=='Low')skin.onBeforeCompile=shader=>{
+   shader.vertexShader='varying vec2 koiUV;\n'+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nkoiUV=uv;');
+   shader.fragmentShader='varying vec2 koiUV;\n'+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 q=koiUV*vec2(31.,20.);float row=floor(q.y);q.x+=mod(row,2.)*.5;
+    vec2 f=fract(q)-vec2(.5,.15);float arc=abs(length(vec2(f.x*1.25,f.y))-.53);
+    float line=1.-smoothstep(.025,.085,arc);float mask=smoothstep(.08,.22,koiUV.x)*(1.-smoothstep(.78,.95,koiUV.x));
+    diffuseColor.rgb*=1.-line*mask*.18;`);
+  };const body=new T.Mesh(geo,skin);body.frustumCulled=false;g.add(body);
   const finMat=new T.MeshPhysicalMaterial({color:baseHex,side:T.DoubleSide,transparent:true,opacity:.84,roughness:.5,depthWrite:false});
   const tail=new T.Group();tail.position.x=-.44;g.add(tail);const tailShape=new T.Shape();tailShape.moveTo(0,0);tailShape.quadraticCurveTo(-.14,.065,-.32,.16);tailShape.quadraticCurveTo(-.23,.025,-.20,0);tailShape.quadraticCurveTo(-.23,-.025,-.32,-.16);tailShape.quadraticCurveTo(-.14,-.065,0,0);const tailMesh=new T.Mesh(new T.ShapeGeometry(tailShape,16),finMat);tailMesh.scale.x=i===4?1.5:1;tail.add(tailMesh);
   const fins=[];for(const sign of [-1,1]){const f=new T.Group();f.position.set(.065,-.035,sign*.105);g.add(f);const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.05,.17,-.27,.22);sh.quadraticCurveTo(-.18,.04,0,0);const m=new T.Mesh(new T.ShapeGeometry(sh,12),finMat);m.rotation.x=sign*Math.PI/2;m.scale.setScalar(i===4?1.45:1);f.add(m);fins.push({f,sign});const eye=new T.Mesh(new T.SphereGeometry(.016,10,8),new T.MeshStandardMaterial({color:0x172326,roughness:.2}));eye.position.set(.32,.035,sign*.072);g.add(eye)}
@@ -72,7 +85,7 @@ export async function buildPondSurface(parent,p,quality){
    const dx=.19*Math.cos(3*u+2*v+phase)+.12*Math.cos(7*u-4*v)+.05*Math.sin(13*u+9*v);
    const dy=.17*Math.cos(3*u+2*v+phase)-.11*Math.cos(7*u-4*v)+.07*Math.sin(13*u+9*v);
    const l=Math.hypot(dx,dy,1),i=(y*n+x)*4;
-   data[i]=Math.round(127.5*(1-dx/l));data[i+1]=Math.round(127.5*(1-dy/l));data[i+2]=Math.round(127.5*(1+1/l));data[i+3]=255;
+   data[i]=Math.round(127.5*(1-dx/l));data[i+1]=Math.round(127.5*(1+1/l));data[i+2]=Math.round(127.5*(1-dy/l));data[i+3]=255;
   }
   const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
  }
@@ -87,7 +100,7 @@ export async function buildPondSurface(parent,p,quality){
  const causticMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'varying vec2 pos; void main(){pos=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 pos;uniform float clock;uniform float strength;
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.58,.88,.72,strength*(v*.7+w*.3));}`});
- const caustics=new T.Mesh(causticGeo,causticMat);caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
+ const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
  function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.025:.20;surface.material.uniforms.color.value.set(night?0x819aa9:0x91b8a4);}
  return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();geometry.dispose();surface.material.dispose();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }
