@@ -21,6 +21,60 @@ export function pathCenter(z){return Math.sin((z-5)*.35)*.72}
 function isLand(x,z,p,margin=.55){return ((x-p[0])/(p[2]+margin))**2+((z-p[1])/(p[3]+margin))**2>1}
 export function flagstone(parent,x,z,stone,rnd){const row=Math.floor(z*10);for(let side=-1;side<=1;side+=2){const r=.31+rnd()*.12;const points=[];for(let j=0;j<7;j++){const a=j*6.283/7,rr=r*(.85+rnd()*.25);points.push(new T.Vector2(Math.cos(a)*rr,Math.sin(a)*rr*.5))}const s=new T.Shape(points);const g=new T.ExtrudeGeometry(s,{depth:.055,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.025,bevelThickness:.018});const o=add(g,stone,parent,x+side*.39+(rnd()-.5)*.12,.028,z+(row%2)*.08);o.rotation.x=-Math.PI/2;o.rotation.z=(rnd()-.5)*.18}}
 export function meadowDetail(parent,p,rnd,quality){const grp=new T.Group();parent.add(grp);const blades=[],stems=[],petals=[],centers=[],lav=[];const count=quality==='Low'?2500:quality==='High'?11500:6500;const grassColors=[0x627d38,0x6f8d43,0x88a14d,0x4e7135,0x8c9d54];const bladeShape=new T.Shape();bladeShape.moveTo(-.035,0);bladeShape.quadraticCurveTo(-.02,.55,.17,1);bladeShape.quadraticCurveTo(.085,.43,.035,0);bladeShape.closePath();const bg=new T.ShapeGeometry(bladeShape,5);const pg=new T.SphereGeometry(1,8,5);const flowerColors=[0xfff5dd,0xffd76b,0xef9eaf,0xfff9f0,0xf3c4d4];for(let i=0;i<count;i++){let x=(rnd()-.5)*28,z=(rnd()-.5)*25;if(i%4===0){z=5+rnd()*8;x=pathCenter(z)+(rnd()<.5?-1:1)*(1.05+rnd()*1.45)}if(!isLand(x,z,p,.65)||(z>3.9&&Math.abs(x-pathCenter(z))<.92))continue;const h=.16+rnd()*.35;for(let k=0;k<3;k++)blades.push({p:[x+(rnd()-.5)*.16,0,z+(rnd()-.5)*.16],s:[h*.8,h,h],r:[(rnd()-.5)*.4,rnd()*6.28,0],c:grassColors[i%5]});if(i%8!==0)continue;const height=.24+rnd()*.36;stems.push({p:[x,height/2,z],s:[.011,height,.011],r:[0,0,0],c:0x577b37});if(i%5===0){for(let l=0;l<7;l++)lav.push({p:[x+Math.sin(l*2.4)*.033,height+l*.035,z+Math.cos(l*2.4)*.033],s:[.055-l*.004,.025,.055-l*.004],r:[0,l,0],c:l%2?0x9172ad:0x6c529d})}else{const r=.075+rnd()*.035;centers.push({p:[x,height+.02,z],s:[r*.48,.028,r*.48],r:[0,0,0],c:0xe0b140});const petalColor=flowerColors[i%5];const n=i%7===0?12:8;for(let k=0;k<n;k++){const a=k*6.283/n;petals.push({p:[x+Math.cos(a)*r*.75,height,z+Math.sin(a)*r*.75],s:[r*.75,.016,r*.27],r:[0,-a,0],c:petalColor})}}}const gm=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.88});const g=instance(bg,gm,blades,grp);const sm=new T.MeshStandardMaterial({color:0xffffff,roughness:.78});instance(new T.CylinderGeometry(1,1,1,5),sm,stems,grp);instance(pg,sm,petals,grp);instance(pg,sm,centers,grp);instance(pg,sm,lav,grp);const time={value:0};gm.onBeforeCompile=shader=>{shader.uniforms.gardenTime=time;shader.vertexShader='uniform float gardenTime;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat phase=instanceMatrix[3].x*.8+instanceMatrix[3].z*.6;transformed.x+=sin(gardenTime*1.4+phase)*.17*position.y*position.y;\n#endif')};return t=>{time.value=t}}
-export function pondFloor(parent,p,rnd){const items=[];for(let i=0;i<340;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*.94;items.push({p:[p[0]+Math.cos(a)*r*p[2],-.58,p[1]+Math.sin(a)*r*p[3]],s:[.07+rnd()*.2,.045+rnd()*.06,.09+rnd()*.18],r:[rnd()*.2,rnd()*6.28,0],c:[0x8a9280,0x6e816e,0xaaa797][i%3]})}instance(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.86}),items,parent)}
+export function pondFloor(parent,p,rnd,caustic){const items=[];for(let i=0;i<340;i++){const a=rnd()*6.283,r=Math.sqrt(rnd())*.94;items.push({p:[p[0]+Math.cos(a)*r*p[2],-.58,p[1]+Math.sin(a)*r*p[3]],s:[.07+rnd()*.2,.045+rnd()*.06,.09+rnd()*.18],r:[rnd()*.2,rnd()*6.28,0],c:[0x8a9280,0x6e816e,0xaaa797][i%3]})}const pebbleMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.86});if(caustic)applyCaustics(pebbleMat,caustic);instance(new T.IcosahedronGeometry(1,1),pebbleMat,items,parent)}
 export function normalTexture(phase){const n=128,data=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n*6.283,v=y/n*6.283;const dx=.15*Math.cos(u*3+v*2+phase)+.09*Math.sin(u*5-v*3+phase);const dy=.13*Math.sin(u*2-v*4+phase)+.09*Math.cos(u*6+v*2);const l=Math.hypot(dx,dy,1),i=4*(y*n+x);data[i]=128+127*dx/l;data[i+1]=128+127*dy/l;data[i+2]=128+127/l;data[i+3]=255}const t=new T.DataTexture(data,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t}
 export function waterfallDetail(parent,x,z,rnd){const g=new T.PlaneGeometry(1.1,2,18,24),m=new T.MeshPhysicalMaterial({color:0xd6efea,transparent:true,opacity:.55,roughness:.19,metalness:.03,side:T.DoubleSide,depthWrite:false});const o=add(g,m,parent,x+.12,1,z);o.rotation.y=Math.PI/2;o.castShadow=false;const a=g.attributes.position;const points=new Float32Array(180*3),base=Array.from({length:180},()=>[rnd(),rnd(),rnd()]);const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(points,3));const dust=new T.Points(pg,new T.PointsMaterial({color:0xe6f4f0,transparent:true,opacity:.56,size:.075,depthWrite:false}));dust.frustumCulled=false;parent.add(dust);return t=>{for(let i=0;i<a.count;i++){const px=a.getX(i),py=a.getY(i);a.setZ(i,.07*Math.sin(px*31+py*8+t*9)+.055*(1-py))}a.needsUpdate=true;g.computeVertexNormals();base.forEach(([u,v,w],i)=>{const f=(u+t*.85)%1;points[i*3]=x+.2+f*.65;points[i*3+1]=2*(1-f)+.03+Math.sin(f*Math.PI)*v*.13;points[i*3+2]=z+(w-.5)*(.8+f*.7)});pg.attributes.position.needsUpdate=true}}
+
+/* Animated, world-space caustic approximation on the floor and submerged stones.
+   Not a ray-traced caustic solver; inexpensive enough for interactive WebGL. */
+export function applyCaustics(material,uniforms){
+ material.onBeforeCompile=shader=>{
+ shader.uniforms.gardenCausticTime=uniforms.time;shader.uniforms.gardenCausticStrength=uniforms.strength;
+ shader.vertexShader='varying vec3 gardenCausticWorld;\n'+shader.vertexShader;
+ shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ vec4 causticPosition=vec4(transformed,1.0);
+ #ifdef USE_INSTANCING
+ causticPosition=instanceMatrix*causticPosition;
+ #endif
+ gardenCausticWorld=(modelMatrix*causticPosition).xyz;`);
+ shader.fragmentShader='varying vec3 gardenCausticWorld; uniform float gardenCausticTime; uniform float gardenCausticStrength;\n'+shader.fragmentShader;
+ shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ vec2 cp=gardenCausticWorld.xz*2.3;
+ float ct=gardenCausticTime*.55;
+ vec2 warp=vec2(sin(cp.y*1.7+ct),cos(cp.x*1.8-ct*.83))*.45;
+ vec2 cw=cp+warp;
+ float ca=abs(sin(cw.x*2.1+sin(cw.y*1.5+ct)*.8)*sin(cw.y*2.3+cos(cw.x*1.4-ct)*.7));
+ float cb=abs(sin(cw.x*1.5-cw.y*1.7+ct*.4)*sin(cw.y*1.4+cw.x*.8-ct));
+ float caustic=pow(1.0-min(ca,cb),12.0);
+ totalEmissiveRadiance+=vec3(.18,.26,.19)*caustic*gardenCausticStrength;`);
+ };material.customProgramCacheKey=()=>'garden-caustics-v1';material.needsUpdate=true;return material;
+}
+
+/* Surround the reviewed garden with a rolling landscape, dense banks and distant foliage. */
+export function landscapeDetail(parent,p,quality){
+ let seed=91873;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
+ const terrain=new T.PlaneGeometry(110,110,100,100);terrain.rotateX(-Math.PI/2);
+ const a=terrain.attributes.position,colors=[];const near=color(0x657d45),far=color(0x547052),shade=color(0x374e38);
+ for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),outer=Math.max(0,edge-1.1);
+ const hill=(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8);
+ a.setY(i,T.MathUtils.lerp(-1.55,-.16,t)+hill);
+ const n=.5+.5*Math.sin(x*.24+Math.cos(z*.31)*2)*Math.cos(z*.19);
+ const c=near.clone().lerp(far,T.MathUtils.smoothstep(edge,1.05,2.8)).lerp(shade,n*.26);colors.push(c.r,c.g,c.b)}
+ terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
+ const land=new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));land.receiveShadow=true;parent.add(land);
+ const shrubs=[],reeds=[],groundCover=[];
+ const leafColors=[0x304c29,0x476d32,0x688344,0x82964d,0x536d38];
+ for(let j=0;j<38;j++){const theta=j*6.283/38+.15;const x=p[0]+Math.cos(theta)*(p[2]+.72+rand()*.7),z=p[1]+Math.sin(theta)*(p[3]+.72+rand()*.7);if(z>3.4&&Math.abs(x-pathCenter(z))<1.5)continue;
+ const h=.24+rand()*.45;
+ for(let i=0;i<34;i++){const phi=rand()*6.283,rr=Math.sqrt(rand())*.43;const y=.08+rand()*h;const size=.07+rand()*.075;shrubs.push({p:[x+Math.cos(phi)*rr,y,z+Math.sin(phi)*rr],s:[size,size*1.6,size],r:[rand()*6.28,rand()*6.28,rand()*6.28],c:leafColors[i%5]})}
+ if(j%3===0){for(let k=0;k<16;k++){const height=.36+rand()*.48;reeds.push({p:[x+(rand()-.5)*.5,0,z+(rand()-.5)*.5],s:[height*.23,height,height],r:[(rand()-.5)*.35,rand()*6.28,0],c:leafColors[k%5]})}}
+ }
+ const foliageMat=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.82});instance(leaf('sakura'),foliageMat,shrubs,parent,true);
+ const reedShape=new T.Shape();reedShape.moveTo(-.05,0);reedShape.quadraticCurveTo(-.025,.65,.23,1);reedShape.quadraticCurveTo(.07,.4,.05,0);reedShape.closePath();instance(new T.ShapeGeometry(reedShape,7),foliageMat,reeds,parent);
+ // Distant grove softens the square plot boundary without changing the four hero trees.
+ const distant=[],trunks=[];const n=quality==='Low'?32:quality==='High'?76:52;
+ for(let i=0;i<n;i++){const theta=i/n*6.283+rand()*.12,dist=20+rand()*14,x=Math.cos(theta)*dist,z=Math.sin(theta)*dist,h=3.1+rand()*4.7;const edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),outer=Math.max(0,edge-1.1);const base=-.16+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8);
+ trunks.push({p:[x,base+h*.25,z],s:[.11,h*.5,.11],r:[0,0,0],c:0x655746});
+ for(let k=0;k<9;k++){const phi=k*2.4,rr=(k===0?0:.6+rand()*.9);distant.push({p:[x+Math.cos(phi)*rr,base+h*(.46+rand()*.40),z+Math.sin(phi)*rr],s:[.85+rand()*.65,h*(.14+rand()*.11),.8+rand()*.65],r:[0,rand()*6.28,0],c:leafColors[(i+k)%5]})}}
+ const distantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.98});instance(new T.IcosahedronGeometry(1,2),distantMat,distant,parent);instance(new T.CylinderGeometry(1,1,1,7),distantMat,trunks,parent);
+}
