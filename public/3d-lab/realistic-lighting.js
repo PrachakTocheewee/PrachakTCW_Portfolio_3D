@@ -66,15 +66,59 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  const mistGeo=new T.PlaneGeometry(1,1);mistGeo.rotateX(-Math.PI/2);
  const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:uniforms.time,night:uniforms.night,opacity:{value:.045}},vertexShader:`varying vec3 vWorld;varying vec2 vUv;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`varying vec3 vWorld;varying vec2 vUv;uniform float time,night,opacity;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}void main(){vec2 p=vWorld.xz*.16+vec2(time*.018,-time*.009);float n=noise(p)*.65+noise(p*2.1)*.35;float edge=smoothstep(0.,.19,vUv.x)*smoothstep(0.,.19,vUv.y)*smoothstep(0.,.19,1.-vUv.x)*smoothstep(0.,.19,1.-vUv.y);float a=edge*smoothstep(.28,.8,n)*opacity;gl_FragColor=vec4(mix(vec3(.65,.75,.79),vec3(.20,.25,.43),night),a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});
  for(let i=0;i<8;i++){const layer=new T.Mesh(mistGeo,mistMat);layer.position.set(0,.35+i*.26,-17);layer.scale.set(38,1,15);layer.renderOrder=2;mist.add(layer);}
- function syncAtmosphere(){mist.visible=currentQuality!=='Low';mist.children.forEach((o,i)=>o.visible=currentQuality==='High'||i%2===0);mistMat.uniforms.opacity.value=(isNight?.075:.045)*(currentQuality==='Medium'?1.65:1);contacts.visible=currentQuality!=='Low';contactMaterial.uniforms.strength.value=isNight?.16:.29;}
+ function syncAtmosphere(){syncShafts();mist.visible=currentQuality!=='Low';mist.children.forEach((o,i)=>o.visible=currentQuality==='High'||i%2===0);mistMat.uniforms.opacity.value=(isNight?.075:.045)*(currentQuality==='Medium'?1.65:1);contacts.visible=currentQuality!=='Low';contactMaterial.uniforms.strength.value=isNight?.16:.29;}
  const contacts=new T.Group();contacts.name='Local contact shadow decals';scene.add(contacts);
  const contactGeometry=new T.PlaneGeometry(2,2);contactGeometry.rotateX(-Math.PI/2);
  const contactMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,uniforms:{strength:{value:.25}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vUv;uniform float strength;void main(){float r=length(vUv-.5)*2.;float a=exp(-4.5*r*r)*(1.-smoothstep(.65,1.,r));gl_FragColor=vec4(.025,.035,.022,a*strength);}`});
  function setContacts(points=[]){if(disposed)return;contacts.clear();for(const p of points){if(![p.x,p.y,p.z,p.rx,p.rz].every(Number.isFinite)||p.rx<=0||p.rz<=0)continue;const mesh=new T.Mesh(contactGeometry,contactMaterial);mesh.position.set(p.x,p.y+.008,p.z);mesh.scale.set(p.rx,1,p.rz);mesh.rotation.y=Number.isFinite(p.rotation)?p.rotation:0;mesh.renderOrder=1;contacts.add(mesh);}}
+ // Optional canopy light shafts: camera-facing, depth-tested scattering ribbons.
+ // Artist-provided openings are required; no claim of volumetric shadow tracing.
+ const shafts=new T.Group();shafts.name='Canopy scattering ribbons';scene.add(shafts);
+ const shaftGeo=new T.PlaneGeometry(1,1);
+ const shaftMat=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{time:uniforms.time,strength:{value:.12}},vertexShader:`
+ varying vec2 vUv;
+ void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+ `,fragmentShader:`
+ varying vec2 vUv;uniform float time,strength;
+ void main(){
+ float y=vUv.y;float width=mix(.49,.12,y);
+ float edge=abs(vUv.x-.5)/width;
+ float profile=exp(-3.5*edge*edge)*(1.-smoothstep(.65,1.,edge));
+ float ends=smoothstep(0.,.18,y)*(1.-smoothstep(.78,1.,y));
+ float shimmer=.93+.07*sin(time*.36+y*8.);
+ gl_FragColor=vec4(1.,.78,.48,profile*ends*strength*shimmer);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }
+ `});
+ const shaftAxis=new T.Vector3(),shaftView=new T.Vector3(),shaftRight=new T.Vector3(),shaftNormal=new T.Vector3(),shaftBasis=new T.Matrix4(),shaftCamera=new T.Vector3();
+ function syncShafts(){shafts.visible=!isNight&&currentQuality!=='Low';shaftMat.uniforms.strength.value=currentQuality==='High'?.13:.10;shafts.children.forEach((o,i)=>o.visible=i<(currentQuality==='High'?8:4));}
+ // points: [{x,y,z,length,width}] in world coordinates, centered at canopy openings.
+ // Length follows the current sun direction down toward the ground.
+ function setCanopyOpenings(points=[]){
+  if(disposed)return;shafts.clear();
+  for(const p of points.slice(0,8)){
+   if(![p.x,p.y,p.z,p.length,p.width].every(Number.isFinite)||p.length<=0||p.width<=0)continue;
+   const mesh=new T.Mesh(shaftGeo,shaftMat);
+   mesh.position.set(p.x,p.y,p.z).addScaledVector(dayDir,-p.length*.5);
+   mesh.scale.set(p.width,p.length,1);mesh.frustumCulled=false;
+   mesh.onBeforeRender=(_r,_s,camera)=>{
+    shaftAxis.copy(dayDir);shaftCamera.setFromMatrixPosition(camera.matrixWorld);
+    shaftView.copy(shaftCamera).sub(mesh.position).normalize();
+    shaftRight.crossVectors(shaftAxis,shaftView);
+    if(shaftRight.lengthSq()<1e-6)shaftRight.crossVectors(shaftAxis,new T.Vector3(0,0,1));
+    shaftRight.normalize();shaftNormal.crossVectors(shaftRight,shaftAxis).normalize();
+    shaftBasis.makeBasis(shaftRight,shaftAxis,shaftNormal);
+    mesh.quaternion.setFromRotationMatrix(shaftBasis);mesh.updateMatrixWorld(true);
+   };
+   shafts.add(mesh);
+  }
+  syncShafts();
+ }
  function update(t){if(!disposed&&Number.isFinite(t)){uniforms.time.value=t;}}
- function dispose(){if(disposed)return;disposed=true;scene.remove(mist);mist.clear();mistGeo.dispose();mistMat.dispose();scene.remove(contacts);contacts.clear();contactGeometry.dispose();contactMaterial.dispose();for(const [object,[key,value]] of lanternState)object[key]=value;lanternState.clear();scene.remove(sky);sky.geometry.dispose();material.dispose();scene.environment=previous.environment;dayEnv?.dispose();nightEnv?.dispose();scene.environmentIntensity=previous.environmentIntensity;scene.background=previous.background;scene.fog=previous.fog;renderer.toneMappingExposure=previous.exposure;renderer.toneMapping=previous.toneMapping;renderer.shadowMap.type=previous.shadowType;renderer.shadowMap.enabled=previous.shadowEnabled;if(legacySky)legacySky.visible=previous.legacyVisible;sun.position.copy(previous.sunPosition);sun.color.copy(previous.sunColor);sun.intensity=previous.sunIntensity;hemi.color.copy(previous.hemiColor);hemi.groundColor.copy(previous.hemiGround);hemi.intensity=previous.hemiIntensity;if(!sun.shadow.mapSize.equals(previous.shadowSize)){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.copy(previous.shadowSize);}Object.assign(sun.shadow.camera,previous.shadowCamera);sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=previous.bias;sun.shadow.normalBias=previous.normalBias;sun.shadow.radius=previous.radius;sun.castShadow=previous.castShadow;sun.shadow.needsUpdate=true;}
+ function dispose(){if(disposed)return;disposed=true;scene.remove(shafts);shafts.clear();shaftGeo.dispose();shaftMat.dispose();scene.remove(mist);mist.clear();mistGeo.dispose();mistMat.dispose();scene.remove(contacts);contacts.clear();contactGeometry.dispose();contactMaterial.dispose();for(const [object,[key,value]] of lanternState)object[key]=value;lanternState.clear();scene.remove(sky);sky.geometry.dispose();material.dispose();scene.environment=previous.environment;dayEnv?.dispose();nightEnv?.dispose();scene.environmentIntensity=previous.environmentIntensity;scene.background=previous.background;scene.fog=previous.fog;renderer.toneMappingExposure=previous.exposure;renderer.toneMapping=previous.toneMapping;renderer.shadowMap.type=previous.shadowType;renderer.shadowMap.enabled=previous.shadowEnabled;if(legacySky)legacySky.visible=previous.legacyVisible;sun.position.copy(previous.sunPosition);sun.color.copy(previous.sunColor);sun.intensity=previous.sunIntensity;hemi.color.copy(previous.hemiColor);hemi.groundColor.copy(previous.hemiGround);hemi.intensity=previous.hemiIntensity;if(!sun.shadow.mapSize.equals(previous.shadowSize)){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.copy(previous.shadowSize);}Object.assign(sun.shadow.camera,previous.shadowCamera);sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=previous.bias;sun.shadow.normalBias=previous.normalBias;sun.shadow.radius=previous.radius;sun.castShadow=previous.castShadow;sun.shadow.needsUpdate=true;}
  setQuality(quality);setNight(false);
- return {sky,setQuality,setNight,setContacts,update,dispose,get night(){return isNight;},get quality(){return currentQuality;},get environmentReady(){return !!(dayEnv&&nightEnv);}};
+ return {sky,setQuality,setNight,setContacts,setCanopyOpenings,update,dispose,get night(){return isNight;},get quality(){return currentQuality;},get environmentReady(){return !!(dayEnv&&nightEnv);}};
 }
 
 /**
