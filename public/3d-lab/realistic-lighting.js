@@ -28,7 +28,15 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  vec3 right=normalize(cross(vec3(0.,1.,0.),moonDir)),up=cross(moonDir,right);
  vec2 lunar=vec2(dot(d,right),dot(d,up))/.015;
  float disc=(1.-smoothstep(.94,1.,length(lunar)))*step(.99,md);
- float maria=fbm(lunar*4.5);float limb=sqrt(max(0.,1.-dot(lunar,lunar)));
+ float maria=fbm(lunar*4.5);
+ // Multi-scale procedural lunar albedo: broad maria and small crater-like rings.
+ vec2 craterCell=floor(lunar*9.),craterUV=fract(lunar*9.)-.5;
+ float craterRadius=.12+.17*hash(craterCell);
+ float craterDist=length(craterUV);
+ float rim=exp(-pow((craterDist-craterRadius)*32.,2.));
+ float basin=1.-smoothstep(0.,craterRadius,craterDist);
+ maria=clamp(maria+.10*rim-.13*basin+.06*noise(lunar*34.),0.,1.);
+ float limb=sqrt(max(0.,1.-dot(lunar,lunar)));
  n=mix(n,vec3(1.45,1.55,1.8)*(.52+.30*maria+.18*limb),disc);
  vec2 q=d.xz/max(.12,d.y+.19)*3.+vec2(time*.002,time*.0007)*cloudMotion;
  float cloud=smoothstep(.52,.72,fbm(q))*smoothstep(.015,.15,h)*(1.-smoothstep(.75,1.,h));
@@ -38,6 +46,11 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  vec2 starUV=vec2(atan(d.z,d.x)/6.283185+.5,asin(clamp(d.y,-1.,1.))/3.141593+.5)*vec2(700.,350.);
  vec2 cell=floor(starUV),local=fract(starUV)-.5;float star=step(.996,hash(cell))*(1.-smoothstep(.03,.22,length(local)))*smoothstep(.08,.3,h)*(1.-cloud)*(1.-disc);
  n+=vec3(.62,.73,1.)*star*(.65+.35*sin(time*.7+hash(cell+1.)*6.28));
+ // Broad atmospheric horizon scattering, with a warm solar aureole and cooler antisolar haze.
+ float horizon=exp(-max(h,0.)*13.);
+ float azimuth=.5+.5*dot(normalize(vec3(d.x,0.,d.z)+vec3(.00001,0.,0.)),normalize(vec3(sunDir.x,0.,sunDir.z)));
+ day=mix(day,mix(vec3(.58,.69,.80),vec3(.95,.79,.59),pow(azimuth,3.)),horizon*.48);
+ n+=vec3(.035,.044,.085)*horizon;
  vec3 ground=mix(vec3(.22,.27,.16),vec3(.018,.025,.038),night);
  vec3 col=mix(ground,mix(day,n,night),smoothstep(-.14,.02,d.y));
  gl_FragColor=vec4(col,1.);
@@ -130,6 +143,9 @@ export function createLightingPost({renderer,scene,camera,quality='High'}){
  if(!renderer||!scene||!camera)throw new Error('Lighting post requires renderer, scene and camera');
  let composer=null,ao=null,renderPass=null,output=null,disposed=false,current='Low';
  const size=new T.Vector2();
+  // The caller can opt out of post processing for transparent-water views.
+ let suspended=false;
+ function setSuspended(value){suspended=!!value;}
  function release(){ao?.dispose();output?.dispose();renderPass?.dispose();composer?.dispose();composer=ao=renderPass=output=null;}
  function resize(){if(disposed||!composer)return;renderer.getSize(size);composer.setPixelRatio(Math.min(renderer.getPixelRatio(),current==='High'?1.5:1));composer.setSize(Math.max(1,size.x),Math.max(1,size.y));}
  function setQuality(q){
@@ -145,7 +161,7 @@ export function createLightingPost({renderer,scene,camera,quality='High'}){
    output=new OutputPass();composer.addPass(output);resize();
   }catch(e){release();console.warn('SSAO unavailable; direct rendering retained',e);}
  }
- function render(dt){if(disposed)return;if(composer){try{composer.render(dt);return;}catch(e){release();console.warn('SSAO render failed; direct rendering retained',e);}}renderer.render(scene,camera);}
+ function render(dt){if(disposed)return;if(composer&&!suspended){try{composer.render(dt);return;}catch(e){release();console.warn('SSAO render failed; direct rendering retained',e);}}renderer.render(scene,camera);}
  function dispose(){if(disposed)return;disposed=true;release();}
- setQuality(quality);return {render,resize,setQuality,dispose,get active(){return !!composer;}};
+ setQuality(quality);return {render,resize,setQuality,setSuspended,dispose,get active(){return !!composer&&!suspended;}};
 }
