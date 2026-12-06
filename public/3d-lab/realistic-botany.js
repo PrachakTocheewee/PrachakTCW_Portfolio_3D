@@ -117,7 +117,17 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
  }
  const leafMap=tex(veinPixels),leafRelief=tex(reliefPixels);leafMap.colorSpace=T.SRGBColorSpace;
  const leafMat=new T.MeshStandardMaterial({color:0xffffff,map:leafMap,bumpMap:leafRelief,bumpScale:sakura?.008:.012,roughness:sakura?.78:.69,side:T.DoubleSide,emissive:sakura?0x46202a:0x17270c,emissiveIntensity:.07});
- const wood=batch(root,new T.CylinderGeometry(.72,1,1,quality==='Low'?6:9),bark,branches);wood.castShadow=true;
+ // Overlapping tapered segments and rounded junctions hide open-looking branch seams.
+ const wood=batch(root,new T.CylinderGeometry(.72,1,1,quality==='Low'?6:9),bark,branches.map(b=>({...b,s:[b.s[0],b.s[1]+b.s[0]*.85,b.s[2]]})));wood.castShadow=true;
+ if(quality!=='Low'){
+  const joints=branches.filter(b=>b.s[0]>h*.007).map(b=>{
+   const axis=new T.Vector3(0,1,0).applyEuler(new T.Euler(...b.r));
+   const p=new T.Vector3(...b.p).addScaledVector(axis,-b.s[1]*.5);
+   const r=b.s[0]*.93;
+   return {p:p.toArray(),s:[r,r,r],r:b.r,c:0xffffff};
+  });
+  if(joints.length)batch(root,new T.SphereGeometry(1,8,6),bark,joints).castShadow=true;
+ }
  const leaves=batch(crown,geo,leafMat,foliage);leaves.castShadow=quality!=='Low';
  if(centers.length)batch(crown,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers);
  root.userData.dispose=()=>{root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());bark.map.dispose();bark.bumpMap.dispose();leafMap.dispose();leafRelief.dispose()};
