@@ -1,0 +1,76 @@
+.discovery-meadow{position:relative;isolation:isolate;min-height:330px;overflow:hidden;margin-top:0;padding:18px 12px 30px;text-align:center;color:var(--text)}.discovery-landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;mask-image:linear-gradient(transparent,#000 16%,#000 90%,transparent)}.discovery-tree-canopy{transform-box:fill-box;transform-origin:center bottom;animation:meadowTreeWind 6s ease-in-out infinite alternate}.discovery-falling-leaf{animation:meadowLeaf 7s var(--delay) linear infinite}.meadow-heading,.meadow-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;color:var(--text);position:relative;z-index:2}.meadow-heading{flex-direction:column;gap:4px}.meadow-heading small,.meadow-controls small{color:var(--text);background:var(--surface);border-radius:8px;padding:4px 7px}.meadow-controls button,.meadow-controls select{min-height:44px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:5px 10px;font:inherit}.discovery-flowers{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:end;gap:4px;min-height:170px;padding:32px 11% 10px}.discovery-flower{border:0;background:none;position:relative;width:44px;height:76px;padding:0;cursor:pointer;overflow:visible}.discovery-flower svg{width:100%;height:100%;transform-origin:bottom center;animation:meadowTreeWind 5s ease-in-out infinite alternate}.discovery-flower:nth-child(3n) svg{animation-delay:-1.7s}.released .discovery-dandelion-head{opacity:0}.dandelion-release{position:absolute;top:18px;left:50%;pointer-events:none}.dandelion-release i{position:absolute;width:1px;height:12px;background:#e6e5cf;transform-origin:top;animation:releaseSeed 3s var(--seed-delay) ease-out both}.dandelion-release i:before{content:'';position:absolute;top:0;left:-4px;width:9px;height:6px;border-radius:50%;background:#fffdf1}.meadow-paused .discovery-tree-canopy,.meadow-paused .discovery-falling-leaf,.meadow-paused .discovery-flower svg{animation:none}@keyframes meadowTreeWind{from{rotate:-1.5deg}to{rotate:1.5deg}}@keyframes meadowLeaf{from{translate:0 -20px;opacity:0}15%{opacity:1}to{translate:40px 125px;rotate:100deg;opacity:0}}@keyframes releaseSeed{0%{transform:rotate(var(--angle));opacity:1}100%{transform:translate(var(--seed-drift),-150px) rotate(260deg);opacity:0}}@media(prefers-reduced-motion:reduce){.discovery-tree-canopy,.discovery-falling-leaf,.discovery-flower svg,.dandelion-release i{animation:none}.dandelion-release{display:none}}
+/* A full-width planting area, with stable alternating positions on both sides of the path. */
+#root>.footer-landscape{display:flex;flex-direction:column;align-items:center}
+#root>.footer-landscape>.discovery-meadow{width:100%;max-width:none;flex:none;align-self:stretch;min-width:0;box-sizing:border-box;padding:18px clamp(12px,3vw,48px) 18px;overflow:hidden}
+#root>.footer-landscape>.footer{width:var(--garden-frame-width,90%);max-width:var(--garden-frame-max,none);min-width:0;flex:none;box-sizing:border-box;align-self:center;margin-inline:auto}
+#root .discovery-meadow .discovery-landscape{mask-image:linear-gradient(transparent,#000 23%,#000 88%,transparent)}
+#root .discovery-meadow .discovery-flowers{display:block;position:relative;width:100%;min-height:0;height:clamp(215px,20vw,330px);padding:0;margin:10px auto 16px}
+#root .discovery-meadow .discovery-flowers>.discovery-flower{position:absolute;left:var(--plant-x,24%);top:var(--plant-y,70%);transform:translate(-50%,-100%);width:clamp(44px,4.1vw,60px);height:var(--plant-height,72px);margin:0;z-index:1;touch-action:manipulation}
+#root .discovery-meadow .meadow-controls{margin:0 auto;max-width:100%;width:max-content;padding:8px 12px;border-radius:14px;background:color-mix(in srgb,var(--surface) 90%,transparent);box-sizing:border-box}
+#root .discovery-meadow .meadow-heading{margin:0 auto;width:max-content;max-width:100%;padding:6px 12px;border-radius:12px;background:color-mix(in srgb,var(--surface) 85%,transparent)}
+.discovery-flowers>.discovery-flower:nth-child(1){--plant-x:12%;--plant-y:41%;--plant-mobile-x:19%;--plant-mobile-y:26%;--plant-height:62px}
+.discovery-flowers>.discovery-flower:nth-child(2){--plant-x:84%;--plant-y:51%;--plant-mobile-x:83%;--plant-mobile-y:29%;--plant-height:73px}
+.discovery-flowers>.discovery-flower:nth-child(3){--plant-x:33%;--plant-y:77%;--plant-mobile-x:32%;--plant-mobile-y:48%;--plant-height:84px}
+.discovery-flowers>.discovery-flower:nth-child(4){--plant-x:68%;--plant-y:30%;--plant-mobile-x:68%;--plant-mobile-y:48%;--plant-height:70px}
+.discovery-flowers>.discovery-flower:nth-child(5){--plant-x:22%;--plant-y:61%;--plant-mobile-x:13%;--plant-mobile-y:66%;--plant-height:81px}
+.discovery-flowers>.discovery-flower:nth-child(6){--plant-x:91%;--plant-y:83%;--plant-mobile-x:88%;--plant-mobile-y:68%;--plant-height:67px}
+.discovery-flowers>.discovery-flower:nth-child(7){--plant-x:7%;--plant-y:89%;--plant-mobile-x:30%;--plant-mobile-y:91%;--plant-height:78px}
+.discovery-flowers>.discovery-flower:nth-child(8){--plant-x:75%;--plant-y:72%;--plant-mobile-x:70%;--plant-mobile-y:91%;--plant-height:64px}
+.discovery-flowers>.discovery-flower:nth-child(9){--plant-x:38%;--plant-y:48%;--plant-mobile-x:31%;--plant-mobile-y:15%;--plant-height:75px}
+.discovery-flowers>.discovery-flower:nth-child(10){--plant-x:59%;--plant-y:86%;--plant-mobile-x:69%;--plant-mobile-y:15%;--plant-height:86px}
+.discovery-flowers>.discovery-flower:nth-child(11){--plant-x:18%;--plant-y:95%;--plant-mobile-x:13%;--plant-mobile-y:43%;--plant-height:72px}
+.discovery-flowers>.discovery-flower:nth-child(12){--plant-x:96%;--plant-y:32%;--plant-mobile-x:87%;--plant-mobile-y:47%;--plant-height:83px}
+.discovery-flowers>.discovery-flower:nth-child(13){--plant-x:29%;--plant-y:28%;--plant-mobile-x:30%;--plant-mobile-y:69%;--plant-height:69px}
+.discovery-flowers>.discovery-flower:nth-child(14){--plant-x:81%;--plant-y:94%;--plant-mobile-x:70%;--plant-mobile-y:70%;--plant-height:80px}
+.discovery-flowers>.discovery-flower:nth-child(15){--plant-x:40%;--plant-y:94%;--plant-mobile-x:12%;--plant-mobile-y:91%;--plant-height:66px}
+.discovery-flowers>.discovery-flower:nth-child(16){--plant-x:62%;--plant-y:54%;--plant-mobile-x:89%;--plant-mobile-y:91%;--plant-height:77px}
+@media(max-width:600px){#root .discovery-meadow .discovery-flowers{height:390px;margin-block:20px 12px}#root .discovery-meadow .discovery-flowers>.discovery-flower{left:var(--plant-mobile-x,20%);top:var(--plant-mobile-y,80%);width:44px;height:60px}#root .discovery-meadow .meadow-controls{width:100%;justify-content:center}#root .discovery-meadow .meadow-controls small{flex-basis:100%}}
+
+/* Size the planting landscape with the same frame as the pond, without stretching its artwork. */
+#root>.footer-landscape>.discovery-meadow{width:var(--garden-frame-width,90%);align-self:center;max-width:none;margin-inline:auto;padding-inline:0;min-height:0}
+#root .discovery-meadow .discovery-landscape{mask-image:linear-gradient(transparent,#000 12%,#000 94%,transparent);height:100%;width:100%}
+#root .discovery-meadow .discovery-flowers{height:max(220px,23vw)}
+@media(max-width:650px){#root .discovery-meadow .discovery-flowers{height:390px}}
+
+/* Continue the shore path into the same-width meadow without letterboxing. */
+#root>.footer-landscape>.discovery-meadow{display:flex;flex-direction:column;justify-content:center;position:relative;inset:auto;align-self:center;flex:none;width:var(--garden-frame-width,90%);margin:0 auto;padding:12px 0 20px;isolation:isolate;background:linear-gradient(180deg,var(--garden-ground),transparent 94%);border-radius:0;overflow:hidden}
+#root .discovery-meadow .discovery-landscape{mask-image:none;z-index:-1}
+#root .discovery-meadow .discovery-flowers{height:clamp(240px,23vw,430px)}
+#root .discovery-meadow .meadow-heading{align-self:flex-start;margin-inline:clamp(8px,3vw,36px) auto;max-width:calc(100% - 16px)}
+#root .discovery-meadow .meadow-controls{align-self:center}
+@media(max-width:650px){#root .discovery-meadow .discovery-flowers{height:390px}#root .discovery-meadow .meadow-heading{margin-inline:8px auto}}
+
+/* Preserve shared landscape geometry regardless of stylesheet import order. */
+#root>.footer-landscape>.footer.wrap{width:var(--garden-frame-width,90%);max-width:var(--garden-frame-max,none);margin-inline:auto;box-sizing:border-box}
+[data-focus=on] #root>.footer-landscape>.footer.wrap{width:calc(100% - 36px);max-width:1320px}
+
+/* Screen-space paving avoids stretching the stone texture on portrait screens. */
+#root .discovery-meadow .meadow-stone-path{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden}#root .discovery-meadow .discovery-flowers{z-index:1}#root .discovery-meadow .meadow-heading,#root .discovery-meadow .meadow-controls{z-index:2}
+
+/* The seeds are mounted in the body, beyond the meadow's clipped landscape. */
+.meadow-airborne-seeds{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:4;contain:layout paint;color:#fffdf1}.meadow-airborne-seeds>span{position:absolute;display:block;width:15px;height:21px;margin:-10px 0 0 -7px;animation:meadowAirFlight var(--duration) var(--delay) linear both;pointer-events:none}.meadow-airborne-seeds svg{display:block;width:100%;height:100%;transform:scale(var(--seed-scale));filter:drop-shadow(0 0 1px #6a776888)}.meadow-airborne-seeds.dark svg{filter:drop-shadow(0 0 1px #e6f5ed88)}@keyframes meadowAirFlight{0%{transform:translate(0,0) rotate(0);opacity:0}5%{opacity:1}36%{transform:translate(var(--mx),var(--my)) rotate(28deg);opacity:1}80%{opacity:.9}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rotation));opacity:0}}@media(prefers-reduced-motion:reduce){.meadow-airborne-seeds{display:none}}[data-focus=on] .meadow-airborne-seeds{display:none}
+
+.meadow-offscreen .discovery-flower svg,.meadow-offscreen .discovery-falling-leaf{animation-play-state:paused!important}
+
+/* Blend the garden edge into the shared landscape instead of drawing a hard rectangle. */
+#root>.footer-landscape>.discovery-meadow{background:transparent;isolation:isolate}
+#root .discovery-meadow .discovery-landscape{mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent);opacity:.85}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom){background:radial-gradient(ellipse at 50% 95%,color-mix(in srgb,var(--garden-ground) 55%,transparent),transparent 74%)}
+
+/* Pond-to-meadow: identical frame widths, flush edges and continuous ground. */
+#root>.garden-trail:has(.elegant-koi:not(.pond-zoom))+.footer-landscape{margin-top:0;padding-top:0}
+#root>.footer-landscape>.discovery-meadow{max-width:var(--garden-frame-max,none);width:var(--garden-frame-width,90%);margin:0 auto;overflow:hidden}
+#root .discovery-meadow .discovery-landscape{mask-image:none;opacity:1}
+#root>.garden-trail>.elegant-koi:not(.pond-zoom)>svg{display:block;flex:none;margin-bottom:0}
+
+/* Decorative night-sky wrapper must not intercept taps through its empty space. */
+#root .secret-constellation{pointer-events:none}#root .secret-constellation button{pointer-events:auto}#root .secret-constellation svg,#root .secret-constellation span{pointer-events:none}
+#root .discovery-meadow .discovery-flower{scroll-margin-block:100px;scroll-margin-inline:12px}
+
+/* User-triggered seed flights remain visible above the isolated root and drift over the actual viewport. */
+.meadow-airborne-seeds{z-index:25;color:#fffef1}.meadow-airborne-seeds>span{animation-play-state:running;will-change:transform,opacity}.meadow-airborne-seeds svg{filter:drop-shadow(0 0 1px #294d4bcc) drop-shadow(0 0 2px #294d4b99)}
+
+/* Full-bleed flower meadow; the central paving keeps the exact width of the existing pond frame. */
+#root>.footer-landscape>.discovery-meadow{width:100%;max-width:none;align-self:stretch;margin-inline:0;border-radius:0;overflow:hidden}
+#root .discovery-meadow .meadow-stone-path{inset:0 auto 0 50%;width:var(--garden-frame-width,90%);transform:translateX(-50%);height:100%}
+#root .discovery-meadow .meadow-heading{margin-inline:clamp(16px,5vw,96px) auto}
