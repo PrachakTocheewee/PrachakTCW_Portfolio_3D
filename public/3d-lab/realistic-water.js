@@ -56,3 +56,38 @@ export function buildKoiSchool(parent,p,quality){
   for(let j=0;j<attr.count;j++){const x=rest[j*3],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5);attr.setZ(j,rest[j*3+2]+amp*Math.sin(t*5.2+x*7+phase))}attr.needsUpdate=true;geo.computeVertexNormals();tail.position.z=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=.37*Math.cos(t*5.2-.44*7+phase);fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}}
  update(0);return {group,update,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
+
+/** Planar reflection/refraction using Three Water2, plus procedural moving normals.
+ * Async factory: await buildPondSurface(parent,p,quality); call update(seconds,night).
+ * Replace legacy surface, not layer over it. Water2 renders reflection/refraction passes.
+ * Dispose via returned dispose(), not generic world traversal. No external image assets.
+ */
+export async function buildPondSurface(parent,p,quality){
+ const {Water}=await import('three/addons/objects/Water2.js');
+ const n=128;
+ function normals(phase){
+  const data=new Uint8Array(n*n*4);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
+   const dx=.19*Math.cos(3*u+2*v+phase)+.12*Math.cos(7*u-4*v)+.05*Math.sin(13*u+9*v);
+   const dy=.17*Math.cos(3*u+2*v+phase)-.11*Math.cos(7*u-4*v)+.07*Math.sin(13*u+9*v);
+   const l=Math.hypot(dx,dy,1),i=(y*n+x)*4;
+   data[i]=Math.round(127.5*(1-dx/l));data[i+1]=Math.round(127.5*(1-dy/l));data[i+2]=Math.round(127.5*(1+1/l));data[i+3]=255;
+  }
+  const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
+ }
+ const maps=[normals(0),normals(1.8)],size=quality==='High'?1024:quality==='Low'?256:512;
+ const shape=new T.Shape();shape.absellipse(0,0,p[2],p[3],0,Math.PI*2,false,0);
+ const geometry=new T.ShapeGeometry(shape,quality==='High'?96:48);
+ const surface=new Water(geometry,{color:0x91b8a4,scale:3.4,flowDirection:new T.Vector2(.8,.35),flowSpeed:.035,reflectivity:.035,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
+ surface.rotation.x=-Math.PI/2;surface.position.set(p[0],-.055,p[1]);surface.name='Planar pond reflection and refraction';parent.add(surface);
+ // Additive caustics on a separate floor plane; depth-tested so fish occlude it.
+ const uniforms={clock:{value:0},strength:{value:.20}};
+ const causticGeo=new T.ShapeGeometry(shape,48);
+ const causticMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'varying vec2 pos; void main(){pos=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 pos;uniform float clock;uniform float strength;
+ float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
+ void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.58,.88,.72,strength*(v*.7+w*.3));}`});
+ const caustics=new T.Mesh(causticGeo,causticMat);caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
+ function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.025:.20;surface.material.uniforms.color.value.set(night?0x819aa9:0x91b8a4);}
+ return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();geometry.dispose();surface.material.dispose();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
+}
