@@ -1,0 +1,3 @@
+# Selected F+B layout
+
+Four distinct hero trees: two Sakura in rear, Japanese maple and ginkgo in foreground. Curved natural flagstone path and dense flowers. Original A/B/C comparison remains. Real planar reflection/refraction via Three.js Water2; procedural normal maps; generated leaf geometry and material textures. RoomEnvironment is only a temporary environment light, not outdoor HDRI or SSGI. No third-party models or AI image generation. Golden Temple SSGI and Ultra Water caustics, final rigged koi/dragons, season integration and production QA are not implemented. No changes to original Portfolio or Focus Mode. External pinned Three.js CDN is required.
