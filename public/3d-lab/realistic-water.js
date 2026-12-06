@@ -16,11 +16,43 @@ export function buildCascade(parent,x,z,quality,stone){
  float streak=smoothstep(.28,.95,f*.72+detail*.28);
  diffuseColor.rgb=mix(diffuseColor.rgb*.70,vec3(.92,.97,.96),streak*.78);
  diffuseColor.a*=.68+.32*streak;`)};
- const surfaces=[];for(const t of tiers){const g=new T.PlaneGeometry(1,1,32,18),a=g.attributes.position,uv=g.attributes.uv;const mesh=new T.Mesh(g,waterMat);mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push({g,a,uv,t})}
+ const surfaces=[];for(const t of tiers){for(let lane=0;lane<5;lane++){const g=new T.PlaneGeometry(1,1,quality==='Low'?5:9,quality==='High'?24:15),a=g.attributes.position,uv=g.attributes.uv;const mesh=new T.Mesh(g,waterMat);mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push({g,a,uv,t,lane})}}
  const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foam=new T.Points(foamGeo,new T.PointsMaterial({color:0xe0f4ee,size:.045,transparent:true,opacity:.63,depthWrite:false}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
- const rings=[];for(let i=0;i<4;i++){const mat=new T.MeshBasicMaterial({color:0xd6ece8,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false});const m=new T.Mesh(new T.RingGeometry(.94,1,64),mat);m.rotation.x=-Math.PI/2;m.position.set(x+.89,-.045,z+.04);m.renderOrder=6;group.add(m);rings.push(m)}
- function update(t){time.value=t;for(const {g,a,uv,t:stage} of surfaces){for(let i=0;i<a.count;i++){const u=uv.getX(i),v=1-uv.getY(i);a.setXYZ(i,stage.x+stage.run*v,stage.y-stage.drop*v*v+.016*Math.sin(u*34+v*14-t*8),stage.z+(u-.5)*stage.w*(.90+.10*v)+.025*Math.sin(v*9+u*21-t*7))}a.needsUpdate=true;g.computeVertexNormals()}
+ const mistCount=Math.ceil(count*.55),mistPositions=new Float32Array(mistCount*3),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);const rings=[];for(let i=0;i<4;i++){const mat=new T.MeshBasicMaterial({color:0xd6ece8,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false});const m=new T.Mesh(new T.RingGeometry(.94,1,64),mat);m.rotation.x=-Math.PI/2;m.position.set(x+.89,-.045,z+.04);m.renderOrder=6;group.add(m);rings.push(m)}
+ function update(t){time.value=t;for(const {g,a,uv,t:stage,lane} of surfaces){for(let i=0;i<a.count;i++){const local=uv.getX(i),u=(lane+.06+local*.88)/5,v=1-uv.getY(i),edge=Math.sin(local*Math.PI);a.setXYZ(i,stage.x+stage.run*v+.025*Math.sin(u*28+v*9-t*3)*edge,stage.y-stage.drop*v*v+.025*Math.sin(u*34+v*14-t*8)*edge,stage.z+(u-.5)*stage.w*(.90+.10*v)+.025*Math.sin(v*9+u*21-t*7)*edge)}a.needsUpdate=true;g.computeVertexNormals()}
  foamData.forEach(([u,v,w,q],i)=>{const f=(u+t*(.45+.35*q))%1;const stage=tiers[i%3];positions[i*3]=stage.x+stage.run+f*.58;positions[i*3+1]=Math.max(-.025,stage.y-stage.drop)+Math.sin(f*Math.PI)*(.06+.22*v);positions[i*3+2]=stage.z+(w-.5)*stage.w*(1+.24*f)});foamGeo.attributes.position.needsUpdate=true;
+ mistSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.23+.18*q))%1;mistPositions[i*3]=x+.74+f*(.25+.55*v);mistPositions[i*3+1]=-.015+Math.sin(f*Math.PI*.8)*(.18+.52*q);mistPositions[i*3+2]=z+(w-.5)*(1.1+f*.9)});mistGeo.attributes.position.needsUpdate=true;
  rings.forEach((m,i)=>{const f=(t*.32+i*.25)%1;m.scale.setScalar(.17+f*1.5);m.material.opacity=.14*(1-f)*(1-f)})}
- update(0);return {group,update};
+ update(0);return {group,update,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())}};
+}
+
+/** Six original procedural koi; replaces (not supplements) the integration's legacy fish.
+ * Coordinates match garden.js pond: surface -.055, floor -.63. update accepts elapsed seconds.
+ * Caller may dispose via world traversal OR call dispose(), not both.
+ */
+export function buildKoiSchool(parent,p,quality){
+ const group=new T.Group();group.name='Six submerged koi';parent.add(group);
+ const variants=[['Kohaku',0xf2e6d0,0xc64424],['Sanke',0xf4e8d7,0xd4542b],['Showa',0x343c3c,0xe5a46b],['Asagi',0x7897a8,0xd88b55],['Butterfly Koi',0xe3b84e,0xf8e4ad],['Platinum',0xd5e6df,0xf5f8ed]];
+ const fish=[],segments=quality==='Low'?20:quality==='High'?44:32,rings=quality==='Low'?16:24;
+ for(let i=0;i<6;i++){
+  const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
+  const positions=[],colors=[],indices=[],base=new T.Color(baseHex),patch=new T.Color(patchHex),dark=new T.Color(0x29353a);
+  for(let j=0;j<=segments;j++){const u=j/segments,x=-.44+.87*u,r=.155*Math.pow(Math.sin(Math.PI*u),.72)*(.60+.52*u);
+   for(let k=0;k<=rings;k++){const a=k/rings*Math.PI*2,y=Math.cos(a)*r*.84,z=Math.sin(a)*r;positions.push(x,y,z);
+    const n=Math.sin(x*21+i*1.7+Math.sin(a*3)*1.5)+.52*Math.cos(x*39-a*2+i),c=base.clone().lerp(patch,T.MathUtils.smoothstep(n,.12,.65)*T.MathUtils.smoothstep(y,-.08,.025));
+    if(i===1&&n<-.95&&y>0)c.lerp(dark,.85);if(i===3)c.copy(base).lerp(patch,1-T.MathUtils.smoothstep(y,-.10,-.035));
+    const scale=.88+.12*Math.cos(x*145+Math.cos(a*16)*2.3);c.multiplyScalar(scale*(.84+.16*T.MathUtils.smoothstep(y,-.12,.08)));colors.push(c.r,c.g,c.b);
+    if(j<segments&&k<rings){const b=j*(rings+1)+k;indices.push(b,b+1,b+rings+1,b+1,b+rings+2,b+rings+1)}
+   }}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const skin=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.34,clearcoat:.35,clearcoatRoughness:.3,side:T.DoubleSide});const body=new T.Mesh(geo,skin);body.frustumCulled=false;g.add(body);
+  const finMat=new T.MeshPhysicalMaterial({color:baseHex,side:T.DoubleSide,transparent:true,opacity:.84,roughness:.5,depthWrite:false});
+  const tail=new T.Group();tail.position.x=-.44;g.add(tail);const tailShape=new T.Shape();tailShape.moveTo(0,0);tailShape.quadraticCurveTo(-.14,.065,-.32,.16);tailShape.quadraticCurveTo(-.23,.025,-.20,0);tailShape.quadraticCurveTo(-.23,-.025,-.32,-.16);tailShape.quadraticCurveTo(-.14,-.065,0,0);const tailMesh=new T.Mesh(new T.ShapeGeometry(tailShape,16),finMat);tailMesh.scale.x=i===4?1.5:1;tail.add(tailMesh);
+  const fins=[];for(const sign of [-1,1]){const f=new T.Group();f.position.set(.065,-.035,sign*.105);g.add(f);const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.05,.17,-.27,.22);sh.quadraticCurveTo(-.18,.04,0,0);const m=new T.Mesh(new T.ShapeGeometry(sh,12),finMat);m.rotation.x=sign*Math.PI/2;m.scale.setScalar(i===4?1.45:1);f.add(m);fins.push({f,sign});const eye=new T.Mesh(new T.SphereGeometry(.016,10,8),new T.MeshStandardMaterial({color:0x172326,roughness:.2}));eye.position.set(.32,.035,sign*.072);g.add(eye)}
+  const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
+  fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,phase:i*Math.PI/3});
+ }
+ function update(t){for(let i=0;i<fish.length;i++){const {g,geo,rest,tail,fins,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);g.position.set(p[0]+Math.cos(a)*rx+wobble,-.31+.045*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);const attr=geo.attributes.position;
+  for(let j=0;j<attr.count;j++){const x=rest[j*3],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5);attr.setZ(j,rest[j*3+2]+amp*Math.sin(t*5.2+x*7+phase))}attr.needsUpdate=true;geo.computeVertexNormals();tail.position.z=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=.37*Math.cos(t*5.2-.44*7+phase);fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}}
+ update(0);return {group,update,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
