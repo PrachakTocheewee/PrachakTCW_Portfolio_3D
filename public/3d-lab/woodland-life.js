@@ -31,11 +31,20 @@ export function buildWoodlandLife(parent,p,quality){
   for(let j=0;j<v.count;j++){const x=v.getX(j),z=v.getZ(j),r=Math.hypot(x,z),edge=T.MathUtils.smoothstep(r,dragon?.23:.15,dragon?.36:.24),stripe=.5+.5*Math.sin(x*52+z*23);const shade=dragon?.85+stripe*.15:1-edge*.70-(1-edge)*stripe*.12;colors.push(shade,shade,shade);v.setY(j,Math.sin(z*9)*.012);}
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();return geo;
  }
+ // Fine membrane veins follow the same curved wing surface and share geometry across insects.
+ function veinGeometry(dragon,hind){
+  const lines=[];const tips=dragon?[[.01,.32],[-.025,.29],[-.04,.21]]:hind?[[-.115,.18],[-.08,.20],[-.12,.12]]:[[.12,.21],[.08,.24],[-.025,.18]];
+  const point=(x,z)=>[x,Math.sin(z*9)*.012+.002,z];
+  for(const [x,z] of tips){let prev=point(0,0);for(let k=1;k<=8;k++){const u=k/8,next=point(x*u*u,z*u);lines.push(...prev,...next);prev=next;}}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(lines,3));return geo;
+ }
+ const veinGeos=[veinGeometry(false,false),veinGeometry(false,true),veinGeometry(true,false),veinGeometry(true,true)];
+ const veinMats=[new T.LineBasicMaterial({color:0x49372b,transparent:true,opacity:.48,depthWrite:false}),new T.LineBasicMaterial({color:0x72958b,transparent:true,opacity:.55,depthWrite:false})];
  const wingGeos=[insectWing(false,false),insectWing(false,true),insectWing(true,false),insectWing(true,true)];
  for(let i=0;i<count;i++){const dragon=i%4===0,g=new T.Group();g.name=dragon?'Dragonfly':'Butterfly';root.add(g);
  const body=mat(dragon?0x284f43:0x33291c),wm=new T.MeshStandardMaterial({color:dragon?0xc2e3dd:[0xf1bb61,0xece4bd,0x92a4e1,0xd6906b][i%4],vertexColors:true,side:T.DoubleSide,transparent:dragon,opacity:dragon?.58:1,depthWrite:!dragon,roughness:dragon?.28:.8});
  part(g,sphere,body,-.035,0,0,dragon?.14:.065,.016,.017);part(g,sphere,body,.035,0,0,.038,.025,.024);part(g,sphere,eye,.075,.008,0,.022,.021,.024);
- const wings=[];for(const sign of [-1,1]){const pivot=new T.Group();g.add(pivot);for(let j=0;j<2;j++){const w=part(pivot,wingGeos[(dragon?2:0)+j],wm,dragon?-.065*j:0,0,0,dragon?.75:.65,1,sign*(dragon?.72:.55));if(dragon)w.rotation.y=sign*(j?.45:-.15);}wings.push({pivot,sign});if(!dragon){const antenna=part(g,sphere,body,.092,.021,sign*.016,.039,.004,.004);antenna.rotation.y=-sign*.45;antenna.rotation.z=.45;}}
+ const wings=[];for(const sign of [-1,1]){const pivot=new T.Group();g.add(pivot);for(let j=0;j<2;j++){const w=part(pivot,wingGeos[(dragon?2:0)+j],wm,dragon?-.065*j:0,0,0,dragon?.75:.65,1,sign*(dragon?.72:.55));if(dragon)w.rotation.y=sign*(j?.45:-.15);if(quality!=='Low'){const vein=new T.LineSegments(veinGeos[(dragon?2:0)+j],veinMats[dragon?1:0]);w.add(vein);}}wings.push({pivot,sign});if(!dragon){const antenna=part(g,sphere,body,.092,.021,sign*.016,.039,.004,.004);antenna.rotation.y=-sign*.45;antenna.rotation.z=.45;}}
  insects.push({g,wings,dragon,phase:i*2.399});}
  const animalCount=quality==='Low'?1:3;for(let i=0;i<animalCount;i++){const g=new T.Group();root.add(g);const squirrel=i===1,m=furMat(squirrel?0xa7794d:0xb3a38e),light=furMat(0xe0d4bd);g.name=squirrel?'Woodland squirrel':'Woodland rabbit';
  part(g,sphere,m,0,.16,0,.25,.17,.13);part(g,sphere,light,.045,.095,0,.19,.085,.105);part(g,sphere,m,.19,.25,0,.12,.11,.10);part(g,sphere,light,.265,.215,0,.065,.055,.075);for(const side of [-1,1]){const ear=part(g,sphere,m,.17,.39,side*.048,.043,squirrel?.09:.17,.033);ear.rotation.z=.12;part(g,sphere,light,.18,.39,side*.049,.018,squirrel?.055:.12,.023);}
@@ -63,9 +72,9 @@ export function buildWoodlandLife(parent,p,quality){
  const petalGeo=new T.ShapeGeometry(petalShape,8),petalMat=new T.MeshStandardMaterial({color:0xf2b6cb,roughness:.88,side:T.DoubleSide});
  const petals=new T.InstancedMesh(petalGeo,petalMat,petalCount);petals.name='Drifting blossom petals';petals.frustumCulled=false;root.add(petals);const petalDummy=new T.Object3D();
  const owlPerch=perches.length?perches[Math.floor(perches.length*.64)]:null;
-  let frozenTime=0;const reduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  let frozenTime=0,paused=false;const reduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
   function update(t,night){
-  if(!Number.isFinite(t))t=frozenTime;if(reduced?.matches)t=frozenTime;else frozenTime=t;
+  if(!Number.isFinite(t))t=frozenTime;if(paused||reduced?.matches)t=frozenTime;else frozenTime=t;
   birds.forEach(({g,wings,phase},i)=>{g.visible=!night;const a=t*.13+phase,x=Math.cos(a)*(11+i*.6),z=Math.sin(a)*(9+i*.4);g.position.set(x,5.8+i*.21+Math.sin(a*2)*.62,z);g.rotation.y=-Math.atan2(Math.cos(a)*(9+i*.4),-Math.sin(a)*(11+i*.6));const flap=.5+.5*Math.sin(t*.62+phase);wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=sign*Math.sin(t*12+phase)*.75*flap;tip.rotation.x=sign*Math.sin(t*12+phase-.7)*.36*flap});g.rotation.z=Math.sin(a*2)*.07;g.rotation.x=.12*Math.sin(a);
    if(perches.length&&i%3===0){const perch=perches[(i*17)%perches.length],cycle=(t+phase*3)%38,blend=cycle<8?0:cycle<14?smooth((cycle-8)/6):cycle<28?1:cycle<34?1-smooth((cycle-28)/6):0;const fly=g.position.clone();fly.y=T.MathUtils.lerp(fly.y,Math.max(fly.y,perch.y+1.4),blend);g.position.copy(fly).lerp(perch,blend);g.position.y+=Math.sin(blend*Math.PI)*.65;g.rotation.z*=1-blend;g.rotation.x*=1-blend;const heading=phase;g.rotation.y+=Math.atan2(Math.sin(heading-g.rotation.y),Math.cos(heading-g.rotation.y))*blend;wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=T.MathUtils.lerp(pivot.rotation.x,sign*1.38,blend);tip.rotation.x*=1-blend;});}
   });
@@ -80,5 +89,5 @@ export function buildWoodlandLife(parent,p,quality){
   petals.visible=!night;for(let i=0;i<petalCount;i++){const anchor=perches.length?perches[(i*13)%perches.length]:null;const age=(t*.12+i*.61803398875)%1;const h=anchor?Math.max(2,anchor.y):4;petalDummy.position.set((anchor?anchor.x:-7)+age*1.8+Math.sin(t*.7+i)*.24,.12+(1-age)*h,(anchor?anchor.z:6)+Math.sin(age*5+i)*.45);petalDummy.rotation.set(t*.9+i,Math.sin(t*.6+i),t*.5+i);const fade=Math.min(1,age*12,(1-age)*12);petalDummy.scale.setScalar(fade*(.65+(i%5)*.09));petalDummy.updateMatrix();petals.setMatrixAt(i,petalDummy.matrix);}petals.instanceMatrix.needsUpdate=true;
   fireflies.visible=night;for(let i=0;i<glowCount;i++){const a=i*2.399963+t*.035,rx=p[2]+1.2+(i%7)*.30,rz=p[3]+1.1+(i%5)*.45;data[i*3]=p[0]+Math.cos(a)*rx+Math.sin(t*.3+i)*.55;data[i*3+1]=.45+(i%9)*.17+Math.sin(t*.5+i)*.15;data[i*3+2]=p[1]+Math.sin(a)*rz;sizes[i]=.15+.75*Math.pow(.5+.5*Math.sin(t*1.2+i*1.7),3)}fg.attributes.position.needsUpdate=true;fg.attributes.spark.needsUpdate=true;
  }
- function dispose(){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of [].concat(o.material))ms.add(m)});root.removeFromParent();gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());fur.dispose()}update(0,false);return {root,update,dispose};
+ function dispose(){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)for(const m of [].concat(o.material))ms.add(m)});root.removeFromParent();veinGeos.forEach(g=>gs.add(g));veinMats.forEach(m=>ms.add(m));gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());fur.dispose()}update(0,false);return {root,update,dispose,setPaused(value){paused=!!value;}};
 }
