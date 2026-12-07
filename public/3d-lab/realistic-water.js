@@ -16,6 +16,21 @@ export function buildCascade(parent,x,z,quality,stone){
  float streak=smoothstep(.28,.95,f*.72+detail*.28);
  diffuseColor.rgb=mix(diffuseColor.rgb*.70,vec3(.92,.97,.96),streak*.78);
  diffuseColor.a*=.68+.32*streak;`)};
+ // Wet, moss-covered irregular rocks flank the cascade without changing its flow corridor.
+ const mossGeo=new T.IcosahedronGeometry(1,1);
+ const mossMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
+ const mossCount=quality==='Low'?24:quality==='High'?96:54;
+ const moss=new T.InstancedMesh(mossGeo,mossMat,mossCount),mossDummy=new T.Object3D();
+ for(let i=0;i<mossCount;i++){
+  const stage=tiers[i%3],side=i%2?1:-1;
+  const a=rnd()*Math.PI*2,r=Math.sqrt(rnd()),size=.035+rnd()*.075;
+  mossDummy.position.set(stage.x-.11+Math.cos(a)*r*.31,stage.y+.12-r*r*.13,stage.z+side*stage.w*.57+Math.sin(a)*r*.23);
+  mossDummy.rotation.set(rnd()*.4,rnd()*6.28,rnd()*.4);
+  mossDummy.scale.set(size*1.5,size*.48,size);
+  mossDummy.updateMatrix();moss.setMatrixAt(i,mossDummy.matrix);
+  moss.setColorAt(i,new T.Color().setHSL(.23+rnd()*.07,.35+rnd()*.22,.19+rnd()*.13));
+ }
+ moss.instanceMatrix.needsUpdate=true;moss.instanceColor.needsUpdate=true;moss.receiveShadow=true;group.add(moss);
  const surfaces=[];for(const t of tiers){for(let lane=0;lane<5;lane++){const g=new T.PlaneGeometry(1,1,quality==='Low'?5:9,quality==='High'?24:15),a=g.attributes.position,uv=g.attributes.uv;const mesh=new T.Mesh(g,waterMat);mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push({g,a,uv,t,lane})}}
  const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foam=new T.Points(foamGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(45./max(1.,-mv.z),1.5,7.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.88,.96,.93,.65*(1.-smoothstep(.35,1.,r)));}'}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
  const mistCount=Math.ceil(count*.55),mistPositions=new Float32Array(mistCount*3),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);// Soft surface foam islands, advected away from the lowest cascade.
@@ -30,7 +45,7 @@ export function buildCascade(parent,x,z,quality,stone){
  mistSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.23+.18*q))%1;mistPositions[i*3]=x+.74+f*(.25+.55*v);mistPositions[i*3+1]=-.015+Math.sin(f*Math.PI*.8)*(.18+.52*q);mistPositions[i*3+2]=z+(w-.5)*(1.1+f*.9)});mistGeo.attributes.position.needsUpdate=true;
  patchSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.16+.12*q))%1;dummy.position.set(x+.77+f*(.55+.35*q),-.043,z+(v-.5)*(.72+f*.55)+.06*Math.sin(t*1.4+i));dummy.rotation.set(-Math.PI/2,0,w*6.283+t*.18);const size=(.06+.15*w)*Math.sin(Math.PI*f);dummy.scale.set(size*(1.2+f),size*.65,1);dummy.updateMatrix();patches.setMatrixAt(i,dummy.matrix)});patches.instanceMatrix.needsUpdate=true;
  rings.forEach((m,i)=>{const f=(t*.32+i*.25)%1;m.scale.setScalar(.17+f*1.5);m.material.opacity=.14*(1-f)*(1-f)})}
- update(0);return {group,update,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose()}};
+ update(0);return {group,update,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose()}};
 }
 
 /** Six original procedural koi; replaces (not supplements) the integration's legacy fish.
