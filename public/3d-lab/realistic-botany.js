@@ -91,7 +91,7 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
  for(let i=0;i<6;i++){const a=i*1.047+rnd()*.2;limb(V(Math.cos(a)*h*.11,.015,Math.sin(a)*h*.11),V(0,h*.13,0),h*.022)}
  const count=quality==='Low'?7:quality==='Medium'?10:13,perTip=quality==='Low'?12:quality==='Medium'?24:40;
  for(let i=0;i<count;i++){
- const t=i/(count-1),a=i*2.39996+rnd()*.32,start=trunk[1].clone().lerp(trunk[3],t*.9),spread=h*(kind==='ginkgo'?.25:.40)*(1-.60*t)*(.8+rnd()*.3);
+ const t=i/(count-1),a=i*2.39996+rnd()*.32,along=t*1.8,segment=1+Math.floor(along),start=trunk[segment].clone().lerp(trunk[segment+1],along%1),spread=h*(kind==='ginkgo'?.25:.40)*(1-.60*t)*(.8+rnd()*.3);
  const elbow=start.clone().add(V(Math.cos(a)*spread*.55,h*(.11+rnd()*.08),Math.sin(a)*spread*.55));limb(start,elbow,h*(.027-.013*t));
  for(let j=0;j<4;j++){const b=a+(j-1.5)*.57,tip=elbow.clone().add(V(Math.cos(b)*spread*.55,h*(.08+rnd()*.08),Math.sin(b)*spread*.55));limb(elbow,tip,h*.009*(1-.4*t));
  for(let k=0;k<3;k++){const c=b+(k-1)*.8,end=tip.clone().add(V(Math.cos(c)*h*.08,h*(.035+rnd()*.055),Math.sin(c)*h*.08));limb(tip,end,h*.0035);
