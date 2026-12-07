@@ -12,7 +12,7 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  const uniforms={night:{value:0},sunDir:{value:dayDir},moonDir:{value:moonDir},time:{value:0},cloudMotion:{value:1}};
  const material=new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,fog:false,vertexShader:`
  varying vec3 vDir;
- void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+ void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}
  `,fragmentShader:`
  uniform float night,time,cloudMotion;uniform vec3 sunDir,moonDir;varying vec3 vDir;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -63,7 +63,7 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  `});
  // Keep the visible sky centered on the camera, including orbit/zoom views.
  // PMREM uses a separate capture mesh and therefore retains its fixed origin.
- const sky=new T.Mesh(new T.SphereGeometry(90,48,32),material);sky.name='Procedural atmosphere';sky.frustumCulled=false;sky.renderOrder=-100;sky.onBeforeRender=(_renderer,_scene,camera)=>{sky.position.setFromMatrixPosition(camera.matrixWorld);sky.updateMatrixWorld(true);};scene.add(sky);if(legacySky)legacySky.visible=false;
+ const sky=new T.Mesh(new T.SphereGeometry(90,48,32),material);sky.name='Procedural atmosphere';sky.frustumCulled=false;sky.renderOrder=-100;sky.onBeforeRender=(_renderer,_scene,camera)=>{sky.position.setFromMatrixPosition(camera.matrixWorld);const radius=Math.max(1,Math.min(90,camera.far*.85));sky.scale.setScalar(radius/90);sky.updateMatrixWorld(true);};scene.add(sky);if(legacySky)legacySky.visible=false;
  // PMREM from the same procedural sky gives real prefiltered indirect/specular illumination.
  // Separate capture scene, no garden geometry or feedback loop. Two static maps, not per-frame.
  const capture=new T.Scene(),captureSky=new T.Mesh(new T.SphereGeometry(20,32,20),material);capture.add(captureSky);
@@ -160,7 +160,25 @@ export function createLightingPost({renderer,scene,camera,quality='High'}){
    renderPass=new RenderPass(scene,camera);composer.addPass(renderPass);
    ao=new SSAOPass(scene,camera,Math.max(1,size.x),Math.max(1,size.y),next==='High'?32:16);
    ao.kernelRadius=next==='High'?7:4;ao.minDistance=.004;ao.maxDistance=.12;
-   ao.output=SSAOPass.OUTPUT.Default;composer.addPass(ao);
+   ao.output=SSAOPass.OUTPUT.Default;
+   // SSAOPass renders a normal/depth override before compositing. Transparent
+   // water, mist, decals and sky must not become solid occluders in that pass.
+   const originalOverride=ao.renderOverride;
+   if(typeof originalOverride==='function'){
+    ao.renderOverride=function(r,overrideMaterial,target,clearColor,clearAlpha){
+     const hidden=[];
+     scene.traverse(o=>{
+      if(!o.visible||!o.isMesh)return;
+      const mats=Array.isArray(o.material)?o.material:[o.material];
+      if(o.name==='Procedural atmosphere'||mats.some(m=>m&&(m.transparent||m.depthWrite===false||m.transmission>0))){
+       hidden.push(o);o.visible=false;
+      }
+     });
+     try{return originalOverride.call(this,r,overrideMaterial,target,clearColor,clearAlpha);}
+     finally{for(const o of hidden)o.visible=true;}
+    };
+   }
+   composer.addPass(ao);
    output=new OutputPass();composer.addPass(output);resize();
   }catch(e){release();console.warn('SSAO unavailable; direct rendering retained',e);}
  }
