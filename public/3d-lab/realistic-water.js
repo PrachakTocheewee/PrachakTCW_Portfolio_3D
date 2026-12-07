@@ -9,8 +9,19 @@ export function buildCascade(parent,x,z,quality,stone){
  const rock=(px,py,pz,sx,sy,sz)=>{const m=new T.Mesh(rockGeo,stone);m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.rotation.y=rnd()*6.28;m.castShadow=true;m.receiveShadow=true;group.add(m)};
  const tiers=[{x:x-1.10,y:1.86,z:z-.08,w:2.05,drop:.57,run:.62},{x:x-.48,y:1.29,z:z,w:1.85,drop:.56,run:.58},{x:x+.10,y:.73,z:z+.03,w:1.65,drop:.78,run:.64}];
  // Spillway shelves follow the same longitudinal profile as the water ribbons.
- const shelfMat=stone.clone();shelfMat.roughness=.48;
- for(const t of tiers){const shelf=new T.Mesh(new T.BoxGeometry(t.run*.78,.20,t.w*.91),shelfMat);shelf.position.set(t.x+t.run*.28,t.y-.19,t.z);shelf.rotation.z=-Math.atan2(t.drop*.42,t.run*.78);shelf.receiveShadow=true;shelf.castShadow=true;group.add(shelf);}
+ const shelfMat=stone.clone();shelfMat.roughness=.48;shelfMat.side=T.DoubleSide;shelfMat.color.multiplyScalar(.78);
+ for(const t of tiers){
+  // Continuous curved bed follows the ribbon profile, with a small clearance.
+  const vertices=[],indices=[],rows=16,cols=12;
+  for(let j=0;j<=rows;j++){const v=j/rows;
+   for(let k=0;k<=cols;k++){const u=k/cols;
+    vertices.push(t.x+t.run*(.72*v+.28*v*v),t.y-t.drop*(.30*v+.70*v*v)-.035-.012*Math.sin(u*19+v*11),t.z+(u-.5)*t.w*(.90+.10*v));
+   }
+  }
+  for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){const a=j*(cols+1)+k,b=a+cols+1;indices.push(a,a+1,b,a+1,b+1,b);}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const shelf=new T.Mesh(geo,shelfMat);shelf.receiveShadow=true;shelf.castShadow=true;group.add(shelf);
+ }
  for(const t of tiers){rock(t.x-.22,t.y-.35,t.z,.66,.46,t.w*.5);rock(t.x+.30,t.y-t.drop-.26,t.z,.54,.35,t.w*.47);for(const side of [-1,1])rock(t.x-.11,t.y-.22,t.z+side*t.w*.57,.55+rnd()*.18,.4+rnd()*.18,.38+rnd()*.22)}
  // Continuous stone embankment behind each spillway; submerged toe connects to pond bed.
  const wetStone=stone.clone();wetStone.color.multiplyScalar(.68);wetStone.roughness=.42;
