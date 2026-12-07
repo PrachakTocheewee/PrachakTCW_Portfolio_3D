@@ -113,7 +113,7 @@ export function buildKoiSchool(parent,p,quality){
   const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
   fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,phase:i*Math.PI/3});
  }
- function update(t){for(let i=0;i<fish.length;i++){const {g,geo,rest,tail,fins,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);g.position.set(p[0]+Math.cos(a)*rx+wobble,-.275+.018*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));const attr=geo.attributes.position;
+ function update(t){for(let i=0;i<fish.length;i++){const {g,geo,rest,tail,fins,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);g.position.set(p[0]+Math.cos(a)*rx+wobble,-.255+.012*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));const attr=geo.attributes.position;
   for(let j=0;j<attr.count;j++){const x=rest[j*3],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5);attr.setZ(j,rest[j*3+2]+amp*Math.sin(t*5.2+x*7+phase))}attr.needsUpdate=true;geo.computeVertexNormals();tail.position.z=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=-Math.atan(.085*(7*Math.cos(t*5.2-.44*7+phase)-1.5/.69*Math.sin(t*5.2-.44*7+phase)));fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}}
  update(0);return {group,update,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
@@ -143,7 +143,7 @@ export async function buildPondSurface(parent,p,quality){
  // Capture Water2's internally owned reflection/refraction render targets during its
  // render callback so disposal can release them even though Water2 keeps them private.
  const targets=new Set();
- const surface=new Water(geometry,{color:0xffffff,scale:1.0,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.012,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
+ const surface=new Water(geometry,{color:0xffffff,scale:1.0,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
  const originalRender=surface.onBeforeRender;
  surface.onBeforeRender=function(renderer,...args){
   const originalSet=renderer.setRenderTarget;
@@ -155,6 +155,16 @@ export async function buildPondSurface(parent,p,quality){
   try{return originalRender.call(this,renderer,...args);}
   finally{renderer.setRenderTarget=originalSet;}
  };
+ // Water2 is opaque in the main pass but samples the submerged scene in its
+ // refraction pass. Keep grazing-angle reflection while limiting distortion.
+ const originalFragment=surface.material.fragmentShader;
+ // Water2's normal uses the green channel as its vertical component.
+ // Reduce UV displacement without changing the reflection/refraction cameras.
+ const distortionPattern=/coord\.xy\s*\+=\s*coord\.z\s*\*\s*normal\.xz\s*\*\s*0\.05\s*;/;
+ if(distortionPattern.test(originalFragment)){
+  surface.material.fragmentShader=originalFragment.replace(distortionPattern,'coord.xy += coord.z * normal.xz * 0.018;');
+  surface.material.needsUpdate=true;
+ }
  surface.rotation.x=-Math.PI/2;surface.position.set(p[0],-.055,p[1]);surface.name='Planar pond reflection and refraction';parent.add(surface);
  // Additive caustics on a separate floor plane; depth-tested so fish occlude it.
  const uniforms={clock:{value:0},strength:{value:.20}};
