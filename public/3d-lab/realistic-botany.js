@@ -129,7 +129,27 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
   if(joints.length)batch(root,new T.SphereGeometry(1,8,6),bark,joints).castShadow=true;
  }
  const leaves=batch(crown,geo,leafMat,foliage);leaves.castShadow=quality!=='Low';
- if(centers.length)batch(crown,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers);
+ // Distance LOD keeps the same crown silhouette by sampling across every branch,
+ // not by truncating the original branch-ordered instance array.
+ const ordered=foliage.filter((_,i)=>i%4===0).concat(foliage.filter((_,i)=>i%4===2),foliage.filter((_,i)=>i%2===1));
+ const dummy=new T.Object3D();
+ ordered.forEach((a,i)=>{dummy.position.set(...a.p);dummy.scale.set(...a.s);dummy.rotation.set(...a.r);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);leaves.setColorAt(i,new T.Color(a.c))});
+ leaves.instanceMatrix.needsUpdate=true;leaves.instanceColor.needsUpdate=true;leaves.computeBoundingSphere();
+ // Opt-in integration hook: call with the active camera once per frame.
+ const worldPosition=new T.Vector3();let lod=0;
+ crown.userData.updateLOD=(camera)=>{
+  if(!camera)return;
+  root.getWorldPosition(worldPosition);
+  const distance=worldPosition.distanceTo(camera.getWorldPosition(cameraPosition))/Math.max(h,.01);
+  if(lod===0&&distance>5.5)lod=1;
+  else if(lod===1&&distance<4.8)lod=0;
+  else if(lod===1&&distance>9)lod=2;
+  else if(lod===2&&distance<8)lod=1;
+  leaves.count=lod===0?ordered.length:lod===1?Math.ceil(ordered.length/2):Math.ceil(ordered.length/4);
+  leaves.castShadow=quality!=='Low'&&lod<2;
+ };
+ const cameraPosition=new T.Vector3();
+ if(centers.length){const centerMesh=batch(crown,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers);const update=crown.userData.updateLOD;crown.userData.updateLOD=(camera)=>{update(camera);centerMesh.visible=lod===0}}
  root.userData.dispose=()=>{root.removeFromParent();const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());bark.map.dispose();bark.bumpMap.dispose();leafMap.dispose();leafRelief.dispose()};
  return crown;
 }
