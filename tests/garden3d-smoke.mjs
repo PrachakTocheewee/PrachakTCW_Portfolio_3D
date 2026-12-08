@@ -1,0 +1,71 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {readFile,stat} from 'node:fs/promises';
+import {resolve,sep} from 'node:path';
+
+const base='http://127.0.0.1:4175';
+const threeRoot=resolve('node_modules/three');
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4175','--strictPort'],{stdio:'inherit'});
+let browser;
+try{
+ let ready=false;for(let i=0;i<80;i++){try{if((await fetch(base)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,250))}
+ assert.ok(ready,'Preview server failed to start');
+ const manifestResponse=await fetch(base+'/3d-lab/approved-assets/manifest.json');
+ let hasAssets=false;if(manifestResponse.ok){try{const manifest=await manifestResponse.json();hasAssets=Object.keys(manifest.assets??{}).length===4}catch{}}
+ if(process.env.GITHUB_REF==='refs/heads/preview/approved-garden-models')assert.ok(hasAssets,'Expected all four downloaded model entries');
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ for(const [width,height] of [[1366,768],[390,844]]){
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,timezoneId:'Asia/Bangkok',reducedMotion:'reduce',hasTouch:width<700});
+  // CI resolves the identical pinned Three.js version from installed files.
+  // This checks application behavior independent of public CDN connectivity.
+  await context.route('https://cdn.jsdelivr.net/npm/three@0.180.0/**',async route=>{
+   const pathname=new URL(route.request().url()).pathname;
+   const rel=decodeURIComponent(pathname.split('/three@0.180.0/')[1]||'');
+   const target=resolve(threeRoot,rel);
+   if(!target.startsWith(threeRoot+sep)){await route.abort();return}
+   try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
+  });
+  const page=await context.newPage();page.setDefaultTimeout(30000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(base,{waitUntil:'domcontentloaded'});
+   await page.getByRole('link',{name:'Explore 3D Garden ↗',exact:true}).click();
+   await page.waitForURL('**/3d-lab/');
+   await page.locator('#viewport canvas').waitFor({state:'visible',timeout:120000});
+   await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.skyTime,{},{timeout:120000});
+   const view=page.locator('#viewport');
+   const canvas=await view.locator('canvas').evaluate(c=>({w:c.width,h:c.height}));
+   assert.ok(canvas.w>0&&canvas.h>0,'Canvas has zero dimensions');
+   await page.locator('#clock-date').fill('2026-12-25');
+   await page.locator('#clock-time').fill('12:00');
+   await page.locator('#clock-preview').click();
+   assert.equal(await view.getAttribute('data-sky-time'),'2026-12-25T05:00:00.000Z');
+   assert.equal(await view.getAttribute('data-sun-visible'),'true');
+   assert.equal(await view.getAttribute('data-moon-visible'),'false');
+   assert.ok(Number(await view.getAttribute('data-sun-alt'))>45);
+   await page.locator('#clock-time').fill('00:00');
+   await page.locator('#clock-preview').click();
+   assert.equal(await view.getAttribute('data-sky-time'),'2026-12-24T17:00:00.000Z');
+   assert.equal(await view.getAttribute('data-sun-visible'),'false');
+   assert.equal(await view.getAttribute('data-moon-visible'),String(Number(await view.getAttribute('data-moon-alt'))>=0));
+   await page.locator('#clock-auto').click();
+   assert.equal(await page.locator('#clock-auto').getAttribute('aria-pressed'),'true');
+   await page.locator('#camera-view').selectOption('pond');
+   await page.locator('#reset').click();
+   assert.equal(await page.locator('#camera-view').inputValue(),'garden');
+   if(hasAssets){
+    await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});
+    const status=await view.getAttribute('data-models');
+    console.log(width+'x'+height+' model types loaded '+status);
+    assert.ok(Number(status.split('/')[0])>0,'All imported model types fell back');
+   }
+   const horizontal=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+   assert.ok(horizontal<=2,'Horizontal overflow '+horizontal);
+   await page.locator('#quality').selectOption('Low');
+   assert.equal(await view.getAttribute('data-models'),'fallback');
+   assert.deepEqual(errors,[]);
+   console.log('PASS 3D Chromium '+width+'x'+height);
+  }finally{await context.close()}
+ }
+}finally{await browser?.close();server.kill()}
