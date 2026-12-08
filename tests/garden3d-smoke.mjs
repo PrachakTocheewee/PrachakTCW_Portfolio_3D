@@ -58,6 +58,9 @@ try{
    assert.ok(framesAfter-framesBefore<=2,'Paused scene continuously renders: '+(framesAfter-framesBefore));
    await page.locator('#sky-toggle').click();
    assert.equal(await view.getAttribute('data-sky-explorer'),'on');
+   assert.equal(await page.locator('#sky-constellation option').count(),13);
+   assert.ok(Number(await view.getAttribute('data-catalog-stars'))>0);
+   await page.locator('#sky-lines').uncheck();await page.locator('#sky-lines').check();
    const skyTime=await view.getAttribute('data-sky-time');
    await view.locator('canvas').press('ArrowRight');
    assert.equal(await view.getAttribute('data-sky-yaw'),'5.00');

@@ -146,7 +146,7 @@ function tickGardenClock(){
  skyUniforms.sunDir.value.set(...solar);skyUniforms.moonDir.value.set(...lunar);
  skyUniforms.sunVisible.value=Number(state.sunVisible);skyUniforms.moonVisible.value=Number(state.moonVisible);
  lighting?.setCelestial?.({solar,lunar,sunVisible:state.sunVisible,moonVisible:state.moonVisible});
- skyExplorer.setCelestial(state);
+ skyExplorer.setCelestial(state,date);
  const describe=(name,pos,visible)=>name+' '+pos.az.toFixed(1)+'° az / '+pos.alt.toFixed(1)+'° alt'+(visible?'':' (not shown)');
  $('sky-position').textContent=describe('Sun',state.solar,state.sunVisible)+' · '+describe('Moon',state.lunar,state.moonVisible)+' · Approximate Bangkok sky';
  const skyKey=[Math.floor(date.getTime()/60000),state.night,state.manual,state.sunVisible,state.moonVisible].join('|');if(skyKey!==renderedSkyKey){renderedSkyKey=skyKey;invalidate();}
