@@ -27,7 +27,7 @@ try{
    try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
   });
   const page=await context.newPage();page.setDefaultTimeout(30000);
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});
   try{
    await page.goto(base,{waitUntil:'domcontentloaded'});
    await page.getByRole('link',{name:'Explore 3D Garden ↗',exact:true}).click();
@@ -64,12 +64,16 @@ try{
     await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});
     const status=await view.getAttribute('data-models');
     console.log(width+'x'+height+' model types loaded '+status);
-    assert.ok(Number(status.split('/')[0])>0,'All imported model types fell back');
+    assert.equal(Number(status.split('/')[0]),4,'Expected all four imported model types');
    }
    const horizontal=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
    assert.ok(horizontal<=2,'Horizontal overflow '+horizontal);
+   for(const season of ['spring','summer','rain','autumn','winter']){await page.locator('#garden-season').selectOption(season);assert.equal(await view.getAttribute('data-season'),season);}
+   await page.locator('#garden-season').selectOption('auto');
    await page.locator('#quality').selectOption('Low');
    assert.equal(await view.getAttribute('data-models'),'fallback');
+   await page.locator('#quality').selectOption('Medium');
+   if(hasAssets)await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.models==='4/4',{},{timeout:120000});
    assert.deepEqual(errors,[]);
    console.log('PASS 3D Chromium '+width+'x'+height);
   }finally{await context.close()}

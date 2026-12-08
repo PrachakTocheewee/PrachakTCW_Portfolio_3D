@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {seasonFor,seasonOptions} from '../public/3d-lab/season-state.js';
+test('Bangkok automatic seasons and local date boundary',()=>{assert.equal(seasonFor(new Date('2026-02-28T17:00:00Z')),'summer');assert.equal(seasonFor(new Date('2026-06-01T00:00:00+07:00')),'rain');assert.equal(seasonFor(new Date('2026-11-01T00:00:00+07:00')),'winter')});
+test('all five artistic previews override local seasons',()=>{for(const key of Object.keys(seasonOptions))assert.equal(seasonFor(new Date('2026-12-08T12:00:00+07:00'),key),key);assert.throws(()=>seasonFor(new Date(NaN)),TypeError)});
