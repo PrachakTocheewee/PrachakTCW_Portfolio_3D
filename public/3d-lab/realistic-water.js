@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {dragonPose,dragonVertex} from './dragon-morph.js';
+import {createDragonFeatures} from './dragon-features.js';
 // Layered cascades, foamy impact and ripples, using the same pond coordinate system.
 // No external assets, no ray-traced claims. Caller owns and disposes group resources.
 export function buildCascade(parent,x,z,quality,stone){
@@ -73,6 +75,7 @@ export function buildCascade(parent,x,z,quality,stone){
 export function buildKoiSchool(parent,p,quality){
  const group=new T.Group();group.name='Six submerged koi';parent.add(group);
  const variants=[['Kohaku',0xf2e6d0,0xc64424],['Sanke',0xf4e8d7,0xd4542b],['Showa',0x343c3c,0xe5a46b],['Asagi',0x7897a8,0xd88b55],['Butterfly Koi',0xe3b84e,0xf8e4ad],['Platinum',0xd5e6df,0xf5f8ed]];
+ let encounter=null,nextDragon=0;
  const fish=[],segments=quality==='Low'?20:quality==='High'?44:32,rings=quality==='Low'?16:24;
  for(let i=0;i<6;i++){
   const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
@@ -111,11 +114,34 @@ export function buildKoiSchool(parent,p,quality){
    g.add(new T.Mesh(new T.TubeGeometry(curve,quality==='Low'?5:9,.004,5,false),barbelMat));
   }
   const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
-  fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,phase:i*Math.PI/3});
+  const attachments=g.children.filter(o=>o!==body).map(o=>({o,rest:o.position.clone()}));
+  const features=createDragonFeatures(patchHex,i);g.add(features.group);
+  fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,attachments,features,phase:i*Math.PI/3,name});
  }
- function update(t){for(let i=0;i<fish.length;i++){const {g,geo,rest,tail,fins,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);g.position.set(p[0]+Math.cos(a)*rx+wobble,-.255+.012*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));const attr=geo.attributes.position;
-  for(let j=0;j<attr.count;j++){const x=rest[j*3],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5);attr.setZ(j,rest[j*3+2]+amp*Math.sin(t*5.2+x*7+phase))}attr.needsUpdate=true;geo.computeVertexNormals();tail.position.z=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=-Math.atan(.085*(7*Math.cos(t*5.2-.44*7+phase)-1.5/.69*Math.sin(t*5.2-.44*7+phase)));fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}}
- update(0);return {group,update,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
+ function update(t){
+  if(encounter&&dragonPose(t-encounter.start).done)encounter=null;
+  for(let i=0;i<fish.length;i++){
+   const {g,geo,rest,tail,fins,attachments,features,phase}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*(.48+i*.035),rz=p[3]*(.51+i*.025),wobble=.12*Math.sin(a*3+phase);
+   g.position.set(p[0]+Math.cos(a)*rx+wobble,-.255+.012*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);
+   g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));
+   const pose=encounter?.index===i?dragonPose(t-encounter.start):null,attr=geo.attributes.position;
+   for(let j=0;j<attr.count;j++){
+    const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5),sway=amp*Math.sin(t*5.2+x*7+phase);
+    if(pose)attr.setXYZ(j,...dragonVertex(x,y,z+sway,pose,t));else attr.setXYZ(j,x,y,z+sway);
+   }
+   attr.needsUpdate=true;geo.computeVertexNormals();
+   for(const {o,rest:r} of attachments){if(pose)o.position.set(...dragonVertex(r.x,r.y,r.z,pose,t));else o.position.copy(r)}
+   tail.position.z+=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=-Math.atan(.085*(7*Math.cos(t*5.2-.44*7+phase)-1.5/.69*Math.sin(t*5.2-.44*7+phase)));
+   fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
+   if(pose)features.group.position.set(...dragonVertex(.38,.035,0,pose,t));
+   features.update(t,pose?.details||0);
+  }
+ }
+ function triggerDragon(t){if(encounter)return false;encounter={index:nextDragon++%fish.length,start:t};return true}
+ function cancelDragon(t){encounter=null;update(t)}
+ function dragonState(){return encounter?{active:true,name:fish[encounter.index].name}:{active:false,name:''}}
+
+ update(0);return {group,update,triggerDragon,cancelDragon,dragonState,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
 
 /** Planar reflection/refraction using Three Water2, plus procedural moving normals.

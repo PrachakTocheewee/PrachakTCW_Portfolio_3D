@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {dragonPose,dragonVertex,DRAGON_DURATION} from '../public/3d-lab/dragon-morph.js';
+test('start and end exactly preserve original geometry',()=>{for(const t of [0,DRAGON_DURATION,DRAGON_DURATION+1])assert.deepEqual(dragonVertex(.1,.03,.02,dragonPose(t),t),[.1,.03,.02]);assert.equal(dragonPose(DRAGON_DURATION).done,true)});
+test('head rises before body extends and tail remains lower',()=>{const p=dragonPose(.9);assert.ok(p.rise>0);assert.equal(p.stretch,0);assert.ok(dragonVertex(.43,0,0,p,1)[1]>dragonVertex(-.44,0,0,p,1)[1]);assert.ok(dragonVertex(-.44,0,0,dragonPose(6),6)[0]<-2)});
+test('return continuous and bounded',()=>{for(let t=0;t<=14;t+=.1){const p=dragonPose(t);for(const x of [p.rise,p.stretch,p.details])assert.ok(x>=0&&x<=1);assert.ok(dragonVertex(.1,0,0,p,t).every(Number.isFinite))}assert.ok(dragonPose(13.9).rise<.01)});
