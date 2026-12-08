@@ -9,12 +9,12 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  if(!renderer||!scene||!sun||!hemi)throw new Error('Lighting requires renderer, scene, sun and hemisphere light');
  const previous={environment:scene.environment,environmentIntensity:scene.environmentIntensity,background:scene.background,fog:scene.fog,exposure:renderer.toneMappingExposure,toneMapping:renderer.toneMapping,shadowType:renderer.shadowMap.type,shadowEnabled:renderer.shadowMap.enabled,legacyVisible:legacySky?.visible,sunPosition:sun.position.clone(),sunColor:sun.color.clone(),sunIntensity:sun.intensity,hemiColor:hemi.color.clone(),hemiGround:hemi.groundColor.clone(),hemiIntensity:hemi.intensity,shadowSize:sun.shadow.mapSize.clone(),bias:sun.shadow.bias,normalBias:sun.shadow.normalBias,radius:sun.shadow.radius,castShadow:sun.castShadow,shadowCamera:{left:sun.shadow.camera.left,right:sun.shadow.camera.right,top:sun.shadow.camera.top,bottom:sun.shadow.camera.bottom,near:sun.shadow.camera.near,far:sun.shadow.camera.far}};
  const dayDir=new T.Vector3(-.64,.66,.39).normalize(),moonDir=new T.Vector3(-.35,.56,-.75).normalize();
- const uniforms={night:{value:0},sunDir:{value:dayDir},moonDir:{value:moonDir},time:{value:0},cloudMotion:{value:1}};
+ const uniforms={night:{value:0},sunDir:{value:dayDir.clone()},moonDir:{value:moonDir.clone()},sunVisible:{value:1},moonVisible:{value:1},time:{value:0},cloudMotion:{value:1}};
  const material=new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,fog:false,vertexShader:`
  varying vec3 vDir;
  void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}
  `,fragmentShader:`
- uniform float night,time,cloudMotion;uniform vec3 sunDir,moonDir;varying vec3 vDir;
+ uniform float night,time,cloudMotion,sunVisible,moonVisible;uniform vec3 sunDir,moonDir;varying vec3 vDir;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
  float fbm(vec2 p){return noise(p)*.55+noise(p*2.03)*.27+noise(p*4.11)*.12+noise(p*8.17)*.06;}
@@ -22,12 +22,12 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
  vec3 d=normalize(vDir);float h=max(d.y,0.);float sd=max(dot(d,sunDir),0.);float md=max(dot(d,moonDir),0.);
  vec3 day=mix(vec3(.73,.83,.87),vec3(.10,.31,.65),pow(h,.46));
  day+=vec3(.96,.65,.31)*pow(sd,18.)*.22+vec3(1.,.88,.67)*pow(sd,180.)*.55;
- day+=vec3(5.,4.3,3.1)*smoothstep(.99992,.99997,sd);
+ day+=vec3(5.,4.3,3.1)*smoothstep(.99992,.99997,sd)*sunVisible;
  vec3 n=mix(vec3(.075,.095,.18),vec3(.006,.012,.045),pow(h,.47));
- n+=vec3(.14,.18,.35)*pow(md,12.)*.45+vec3(.35,.48,.8)*pow(md,110.)*.30;
+ n+=vec3(.14,.18,.35)*pow(md,12.)*.45*moonVisible+vec3(.35,.48,.8)*pow(md,110.)*.30*moonVisible;
  vec3 right=normalize(cross(vec3(0.,1.,0.),moonDir)),up=cross(moonDir,right);
  vec2 lunar=vec2(dot(d,right),dot(d,up))/.015;
- float disc=(1.-smoothstep(.94,1.,length(lunar)))*step(.99,md);
+ float disc=(1.-smoothstep(.94,1.,length(lunar)))*step(.99,md)*moonVisible;
  float maria=fbm(lunar*4.5);
  // Multi-scale procedural lunar albedo: broad maria and small crater-like rings.
  vec2 craterCell=floor(lunar*9.),craterUV=fract(lunar*9.)-.5;
@@ -131,10 +131,11 @@ export function createRealisticLighting({renderer,scene,sun,hemi,quality='High',
   }
   syncShafts();
  }
+ function setCelestial({solar,lunar,sunVisible,moonVisible}){if(disposed)return;uniforms.sunDir.value.set(...solar).normalize();uniforms.moonDir.value.set(...lunar).normalize();uniforms.sunVisible.value=Number(sunVisible);uniforms.moonVisible.value=Number(moonVisible);}
  function update(t){if(!disposed&&Number.isFinite(t)){uniforms.time.value=t;}}
  function dispose(){if(disposed)return;disposed=true;scene.remove(shafts);shafts.clear();shaftGeo.dispose();shaftMat.dispose();scene.remove(mist);mist.clear();mistGeo.dispose();mistMat.dispose();scene.remove(contacts);contacts.clear();contactGeometry.dispose();contactMaterial.dispose();for(const [object,[key,value]] of lanternState)object[key]=value;lanternState.clear();scene.remove(sky);sky.geometry.dispose();material.dispose();scene.environment=previous.environment;dayEnv?.dispose();nightEnv?.dispose();scene.environmentIntensity=previous.environmentIntensity;scene.background=previous.background;scene.fog=previous.fog;renderer.toneMappingExposure=previous.exposure;renderer.toneMapping=previous.toneMapping;renderer.shadowMap.type=previous.shadowType;renderer.shadowMap.enabled=previous.shadowEnabled;activeLanterns=[];if(legacySky)legacySky.visible=previous.legacyVisible;sun.position.copy(previous.sunPosition);sun.color.copy(previous.sunColor);sun.intensity=previous.sunIntensity;hemi.color.copy(previous.hemiColor);hemi.groundColor.copy(previous.hemiGround);hemi.intensity=previous.hemiIntensity;if(!sun.shadow.mapSize.equals(previous.shadowSize)){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.copy(previous.shadowSize);}Object.assign(sun.shadow.camera,previous.shadowCamera);sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=previous.bias;sun.shadow.normalBias=previous.normalBias;sun.shadow.radius=previous.radius;sun.castShadow=previous.castShadow;sun.shadow.needsUpdate=true;}
  setQuality(quality);setNight(false);
- return {sky,setQuality,setNight,setContacts,setCanopyOpenings,update,dispose,get night(){return isNight;},get quality(){return currentQuality;},get environmentReady(){return !!(dayEnv&&nightEnv);}};
+ return {sky,setQuality,setNight,setCelestial,setContacts,setCanopyOpenings,update,dispose,get night(){return isNight;},get quality(){return currentQuality;},get environmentReady(){return !!(dayEnv&&nightEnv);}};
 }
 
 /**

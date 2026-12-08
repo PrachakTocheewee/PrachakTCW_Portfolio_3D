@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {skyState,direction} from './bangkok-sky.js';
 import {addApprovedModels, disposeApprovedModels} from './approved-models.js';
 import {photoMaterial,photoReady} from './photo-materials.js';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
@@ -24,15 +25,15 @@ const caustic={time:{value:0},strength:{value:1}};let realisticWater=null,waterN
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;view.appendChild(renderer.domElement);
 const scene=new T.Scene();const pmrem=new T.PMREMGenerator(renderer);const env=new RoomEnvironment();const envTarget=pmrem.fromScene(env,.06);scene.environment=envTarget.texture;scene.environmentIntensity=.28;env.dispose();pmrem.dispose();const camera=new T.PerspectiveCamera(43,1,.1,120),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=7;controls.maxDistance=42;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,.4,0);
 const hemi=new T.HemisphereLight(0xcce5ff,0x777b45,1.7),sun=new T.DirectionalLight(0xffe4b5,3);sun.position.set(-12,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:.5,far:65});sun.shadow.bias=-.0005;scene.add(hemi,sun,sun.target);
-const skyUniforms={night:{value:0},sunDir:{value:sun.position.clone().normalize()}};
+const skyUniforms={night:{value:0},sunDir:{value:sun.position.clone().normalize()},moonDir:{value:new T.Vector3(-.35,.56,-.75).normalize()},sunVisible:{value:1},moonVisible:{value:1}};
 const skyMaterial=new T.ShaderMaterial({uniforms:skyUniforms,side:T.BackSide,depthWrite:false,vertexShader:`
 varying vec3 direction;
 void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
 `,fragmentShader:`
-uniform float night;uniform vec3 sunDir;varying vec3 direction;
+uniform float night,sunVisible,moonVisible;uniform vec3 sunDir,moonDir;varying vec3 direction;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
-void main(){vec3 d=normalize(direction);float h=max(d.y,0.);vec3 day=mix(vec3(.72,.84,.88),vec3(.12,.39,.69),pow(h,.55));vec3 evening=mix(vec3(.105,.16,.23),vec3(.009,.02,.062),pow(h,.6));float sd=max(dot(d,sunDir),0.);day+=vec3(.98,.66,.28)*pow(sd,45.)*.13;day+=vec3(1.,.91,.68)*pow(sd,2300.)*1.1;vec2 q=d.xz/max(.14,d.y+.18)*2.3;float n=noise(q)*.55+noise(q*2.03)*.29+noise(q*4.1)*.16;float clouds=smoothstep(.57,.76,n)*smoothstep(.04,.2,h)*(1.-smoothstep(.75,1.,h));day=mix(day,vec3(.91,.92,.91),clouds*.57);vec3 md=normalize(vec3(-.35,.56,-.75));float moonDist=length(d-md);float disc=1.-smoothstep(.028,.030,moonDist);float halo=exp(-moonDist*17.);float lunar=noise(d.xz*250.)*.17+noise(d.xz*95.)*.14;evening+=vec3(.30,.46,.68)*halo;evening=mix(evening,vec3(.82,.89,1.)*(1.15-lunar),disc);evening=mix(evening,vec3(.24,.35,.51),clouds*.16);vec3 col=mix(day,evening,night);gl_FragColor=vec4(col,1.);
+void main(){vec3 d=normalize(direction);float h=max(d.y,0.);vec3 day=mix(vec3(.72,.84,.88),vec3(.12,.39,.69),pow(h,.55));vec3 evening=mix(vec3(.105,.16,.23),vec3(.009,.02,.062),pow(h,.6));float sd=max(dot(d,sunDir),0.);day+=vec3(.98,.66,.28)*pow(sd,45.)*.13;day+=vec3(1.,.91,.68)*pow(sd,2300.)*1.1*sunVisible;vec2 q=d.xz/max(.14,d.y+.18)*2.3;float n=noise(q)*.55+noise(q*2.03)*.29+noise(q*4.1)*.16;float clouds=smoothstep(.57,.76,n)*smoothstep(.04,.2,h)*(1.-smoothstep(.75,1.,h));day=mix(day,vec3(.91,.92,.91),clouds*.57);vec3 md=moonDir;float moonDist=length(d-md);float disc=(1.-smoothstep(.028,.030,moonDist))*moonVisible;float halo=exp(-moonDist*17.)*moonVisible;float lunar=noise(d.xz*250.)*.17+noise(d.xz*95.)*.14;evening+=vec3(.30,.46,.68)*halo;evening=mix(evening,vec3(.82,.89,1.)*(1.15-lunar),disc);evening=mix(evening,vec3(.24,.35,.51),clouds*.16);vec3 col=mix(day,evening,night);gl_FragColor=vec4(col,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }
@@ -98,11 +99,22 @@ document.querySelectorAll('[data-style]').forEach(b=>b.addEventListener('click',
 let clockMode='auto',previewDate=null,lightOverride=null;
 const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clockBar=document.createElement('div');clockBar.className='controls';clockBar.style.flexWrap='wrap';
-clockBar.innerHTML='<button type="button" id="clock-auto" aria-pressed="true">Live Bangkok time</button><label>Preview date <input id="clock-date" type="date"></label><label>Time (ICT) <input id="clock-time" type="time" step="60"></label><button type="button" id="clock-preview">Apply preview</button><output id="clock-display" aria-live="off"></output>';
+clockBar.innerHTML='<button type="button" id="clock-auto" aria-pressed="true">Live Bangkok time</button><label>Preview date <input id="clock-date" type="date"></label><label>Time (ICT) <input id="clock-time" type="time" step="60"></label><button type="button" id="clock-preview">Apply preview</button><output id="clock-display" aria-live="off"></output><output id="sky-position" aria-live="off"></output>';
 view.before(clockBar);
 function clockParts(date){return Object.fromEntries(clockFormat.formatToParts(date).map(p=>[p.type,p.value]));}
 function setGardenNight(value){const changed=night!==value;night=value;$('day').setAttribute('aria-pressed',String(!night));$('night').setAttribute('aria-pressed',String(night));if(changed)applyLight();}
-function tickGardenClock(){const p=clockParts(clockMode==='preview'&&previewDate?previewDate:new Date());$('clock-display').textContent=p.day+'/'+p.month+'/'+p.year+' '+p.hour+':'+p.minute+':'+p.second+' ICT · '+(clockMode==='auto'?'Live':'Preview')+(lightOverride!==null?' · Manual light':'');setGardenNight(lightOverride??(+p.hour<6||+p.hour>=18));}
+function tickGardenClock(){
+ const date=clockMode==='preview'&&previewDate?previewDate:new Date(),p=clockParts(date),state=skyState(date,lightOverride);
+ $('clock-display').textContent=p.day+'/'+p.month+'/'+p.year+' '+p.hour+':'+p.minute+':'+p.second+' ICT · '+(clockMode==='auto'?'Live':'Preview')+(state.manual?' · Manual light':'');
+ setGardenNight(state.night);
+ const solar=direction(state.solar),lunar=direction(state.lunar);
+ skyUniforms.sunDir.value.set(...solar);skyUniforms.moonDir.value.set(...lunar);
+ skyUniforms.sunVisible.value=Number(state.sunVisible);skyUniforms.moonVisible.value=Number(state.moonVisible);
+ lighting?.setCelestial?.({solar,lunar,sunVisible:state.sunVisible,moonVisible:state.moonVisible});
+ const describe=(name,pos,visible)=>name+' '+pos.az.toFixed(1)+'° az / '+pos.alt.toFixed(1)+'° alt'+(visible?'':' (not shown)');
+ $('sky-position').textContent=describe('Sun',state.solar,state.sunVisible)+' · '+describe('Moon',state.lunar,state.moonVisible)+' · Approximate Bangkok sky';
+ view.dataset.skyTime=date.toISOString();view.dataset.sunAz=state.solar.az.toFixed(2);view.dataset.sunAlt=state.solar.alt.toFixed(2);view.dataset.moonAz=state.lunar.az.toFixed(2);view.dataset.moonAlt=state.lunar.alt.toFixed(2);view.dataset.sunVisible=String(state.sunVisible);view.dataset.moonVisible=String(state.moonVisible);
+}
 function resetClockInputs(){const p=clockParts(new Date());$('clock-date').value=p.year+'-'+p.month+'-'+p.day;$('clock-time').value=p.hour+':'+p.minute;}
 resetClockInputs();
 $('clock-auto').onclick=()=>{clockMode='auto';previewDate=null;lightOverride=null;$('clock-auto').setAttribute('aria-pressed','true');resetClockInputs();tickGardenClock();};
