@@ -25,7 +25,7 @@ export function createSkyExplorer({scene,renderer,controls,view,invalidate}){
  function key(e){if(!active)return;const delta=({'ArrowLeft':[-5,0],'ArrowRight':[5,0],'ArrowUp':[0,5],'ArrowDown':[0,-5]})[e.key];if(delta){e.preventDefault();update(state.yaw+delta[0],state.pitch+delta[1])}else if(e.key==='Escape')setOpen(false)}
  const events=[['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['lostpointercapture',up],['wheel',wheel],['keydown',key]];
  for(const [name,fn] of events)canvas.addEventListener(name,fn,{passive:false});
- function render(sky){const states=scene.children.map(o=>[o,o.visible]);try{for(const [o] of states)o.visible=o===sky;renderer.render(scene,camera)}finally{for(const [o,visible] of states)o.visible=visible}}
+ function render(sky,eventSky){const states=scene.children.map(o=>[o,o.visible]);try{for(const [o,visible] of states)o.visible=o===sky||(o===eventSky&&visible);renderer.render(scene,camera)}finally{for(const [o,visible] of states)o.visible=visible}}
  function resize(w,h){camera.aspect=Math.max(1,w)/Math.max(1,h);camera.updateProjectionMatrix()}
  function dispose(){for(const [name,fn] of events)canvas.removeEventListener(name,fn);pointers.clear()}
  update();return {get active(){return active},close:()=>setOpen(false),render,resize,setCelestial,dispose};

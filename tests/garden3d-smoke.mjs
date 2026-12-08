@@ -80,6 +80,7 @@ try{
    assert.ok(horizontal<=2,'Horizontal overflow '+horizontal);
    for(const season of ['spring','summer','rain','autumn','winter']){await page.locator('#garden-season').selectOption(season);assert.equal(await view.getAttribute('data-season'),season);}
    await page.locator('#garden-season').selectOption('auto');
+   await page.locator('#event-kind').selectOption('lotus');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lotus');await page.locator('#event-stop').click();assert.equal(await view.getAttribute('data-event'),'idle');
    await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'Kohaku');
    assert.ok((await page.locator('#dragon-note').innerText()).includes('Paused'));
