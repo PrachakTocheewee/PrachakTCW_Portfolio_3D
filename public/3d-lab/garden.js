@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createJournalPanel} from './garden-journal.js';
 import {createEventSchedule,names as eventNames} from './event-schedule.js';
 import {createGardenEvents} from './garden-events.js';
 import {isRadianceHeader,normalizeSkyView} from './sky-view-state.js';
@@ -31,6 +32,7 @@ const V=(x,y,z)=>new T.Vector3(x,y,z),mat=(c,r=.8)=>new T.MeshStandardMaterial({
 const renderBudget=createRenderBudget();const invalidate=()=>renderBudget.invalidate();
 const caustic={time:{value:0},strength:{value:1}};let realisticWater=null,waterNormals=[],naturalUpdate=null,fallUpdate=null,wildlife=null,koiSchool=null,pondSurface=null;let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})}catch(e){throw Error('WebGL is not available on this device')}
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;view.appendChild(renderer.domElement);
+const journal=createJournalPanel();
 const scene=new T.Scene();const eventSchedule=createEventSchedule(),gardenEvents=createGardenEvents(scene);let seasonMode='auto';try{const saved=localStorage.getItem('garden3d-season');if(saved==='auto'||Object.hasOwn(seasonOptions,saved))seasonMode=saved}catch{};
 const seasonParticles=createSeasonParticles(scene);let activeSeason='winter';const pmrem=new T.PMREMGenerator(renderer);const env=new RoomEnvironment();const envTarget=pmrem.fromScene(env,.06);scene.environment=envTarget.texture;scene.environmentIntensity=.28;env.dispose();pmrem.dispose();const camera=new T.PerspectiveCamera(43,1,.1,120),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=7;controls.maxDistance=42;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,.4,0);controls.addEventListener('change',invalidate);
 const skyExplorer=createSkyExplorer({scene,renderer,controls,view,invalidate});
@@ -156,10 +158,10 @@ const clockTimer=setInterval(tickGardenClock,1000);
 window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(clockTimer)});
 
 $('motion').textContent=playing?'Pause':'Play';$('motion').onclick=()=>{playing=!playing;invalidate();wildlife?.setPaused?.(!playing);$('motion').textContent=playing?'Pause':'Play';syncDragonControl()};
-$('reset').onclick=reset;$('camera-view').onchange=e=>cameraView(e.target.value);$('quality').value=quality;$('quality').onchange=e=>{quality=e.target.value;resize();if(style==='paradise')build()};
+$('reset').onclick=reset;$('camera-view').onchange=e=>{cameraView(e.target.value);journal.discover(e.target.value)};$('quality').value=quality;$('quality').onchange=e=>{quality=e.target.value;resize();if(style==='paradise')build()};
 function syncDragonControl(){const button=$('dragon-preview');if(!button)return;const state=koiSchool?.dragonState?.();button.disabled=!koiSchool?.triggerDragon;button.textContent=state?.active?'Cancel dragon preview':'Preview koi → dragon';view.dataset.dragon=state?.active?state.name:'idle';$('dragon-note').textContent=state?.active?(state.name+' · '+(playing?'Transforming':'Paused — press Play to continue')):koiSchool?.triggerDragon?'Procedural dragon preview · six koi variants':'Available in F+B garden';}
 $('dragon-preview').onclick=()=>{if(!koiSchool)return;if(koiSchool.dragonState().active)koiSchool.cancelDragon(elapsed);else{koiSchool.triggerDragon(elapsed);cameraView('pond');$('camera-view').value='pond';}syncDragonControl();invalidate();};
-function updateEvents(dt=0){const state=eventSchedule.tick(dt,{playing,visible:!document.hidden,night});const e=state.active;gardenEvents.update(e,configs[style].pond,!playing);view.dataset.event=e?.kind||'idle';const label=e?(eventNames[e.kind]+(e.preview?' · Preview':' · Minute '+e.minute)):'No active event';if($('event-status').textContent!==label)$('event-status').textContent=label;const clock=Math.floor(state.elapsed/60)+'m '+Math.floor(state.elapsed%60)+'s';if($('event-clock').textContent!==clock)$('event-clock').textContent=clock;$('event-stop').disabled=!e;}
+function updateEvents(dt=0){const state=eventSchedule.tick(dt,{playing,visible:!document.hidden,night});const e=state.active;journal.event(e);gardenEvents.update(e,configs[style].pond,!playing);view.dataset.event=e?.kind||'idle';const label=e?(eventNames[e.kind]+(e.preview?' · Preview':' · Minute '+e.minute)):'No active event';if($('event-status').textContent!==label)$('event-status').textContent=label;const clock=Math.floor(state.elapsed/60)+'m '+Math.floor(state.elapsed%60)+'s';if($('event-clock').textContent!==clock)$('event-clock').textContent=clock;$('event-stop').disabled=!e;}
 $('event-preview').onclick=()=>{eventSchedule.show($('event-kind').value);updateEvents();invalidate()};
 $('event-stop').onclick=()=>{eventSchedule.stop();updateEvents();invalidate()};
 $('save').onclick=()=>{try{localStorage.setItem('garden3d-review-choice',style);$('saved').textContent='Saved: '+configs[style].name+' (local only)'}catch{$('saved').textContent='Storage unavailable; note your choice manually.'}};
@@ -170,6 +172,7 @@ renderer.setAnimationLoop(now=>{
  if(document.hidden||contextLost){measureStart=now;frames=0;wasHidden=true;return;}
  const activeDt=wasHidden?0:wallDt;if(wasHidden){wasHidden=false;invalidate();}
  if(playing)updateEvents(activeDt);
+ if(skyExplorer.active&&view.dataset.skyExplorer==='on')journal.discover('sky');
  if(!skyExplorer.active)controls.update();
  if(!renderBudget.consume({playing,visible:true}))return;
  if(playing){elapsed+=dt;updateMotion()}

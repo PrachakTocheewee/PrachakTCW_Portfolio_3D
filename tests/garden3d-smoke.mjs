@@ -68,6 +68,8 @@ try{
    await page.locator('#clock-auto').click();
    assert.equal(await page.locator('#clock-auto').getAttribute('aria-pressed'),'true');
    await page.locator('#camera-view').selectOption('pond');
+   assert.ok((await page.locator('#journal-count').innerText()).startsWith('2 /')||(await page.locator('#journal-count').innerText()).startsWith('1 /'));
+   const savedJournal=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-3d-journal-v1')||'[]'));assert.ok(savedJournal.some(x=>x.id==='pond'));
    await page.locator('#reset').click();
    assert.equal(await page.locator('#camera-view').inputValue(),'garden');
    if(hasAssets){

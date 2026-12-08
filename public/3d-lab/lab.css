@@ -12,3 +12,5 @@ button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{c
 #sky-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}#sky-tools input{max-width:130px;accent-color:var(--mint)}#sky-view-status{font-size:12px;color:var(--muted);flex-basis:100%}.sky-controls{align-items:flex-start}#viewport[data-sky-explorer='on'] canvas{cursor:grab}#viewport[data-sky-explorer='on'] canvas:active{cursor:grabbing}
 
 .event-panel{border:1px solid var(--line);padding:12px 16px;margin-top:16px;border-radius:12px}.event-panel h2{margin-top:4px}#event-status{font-size:13px;color:var(--mint);overflow-wrap:anywhere;max-width:100%}#event-clock{font-variant-numeric:tabular-nums}#clock-display{min-height:2.8em}
+
+#garden-journal summary{cursor:pointer}#journal-list{padding-left:20px;max-height:280px;overflow:auto}#journal-list li{margin:7px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}#journal-list time{font-size:12px;color:var(--muted)}#journal-notice{color:var(--mint);font-size:13px}
