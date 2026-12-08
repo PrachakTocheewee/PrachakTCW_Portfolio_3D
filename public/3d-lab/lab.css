@@ -8,3 +8,5 @@ button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{c
 #clock-display{display:block;flex:1 1 320px;min-width:0;overflow-wrap:anywhere}#sky-position{min-width:0}.controls label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
 
 #season-display{font-size:12px;color:var(--mint);min-width:0;overflow-wrap:anywhere}
+
+#sky-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}#sky-tools input{max-width:130px;accent-color:var(--mint)}#sky-view-status{font-size:12px;color:var(--muted);flex-basis:100%}.sky-controls{align-items:flex-start}#viewport[data-sky-explorer='on'] canvas{cursor:grab}#viewport[data-sky-explorer='on'] canvas:active{cursor:grabbing}

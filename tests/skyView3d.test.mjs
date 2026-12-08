@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {isRadianceHeader,normalizeSkyView} from '../public/3d-lab/sky-view-state.js';
+test('reject HTML or missing HDR content before invoking parser',()=>{const enc=s=>new TextEncoder().encode(s).buffer;assert.equal(isRadianceHeader(enc('<!doctype html>')),false);assert.equal(isRadianceHeader(enc('')),false);assert.equal(isRadianceHeader(enc('#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n')),true)});
+test('sky wraps azimuth and limits tilt and zoom',()=>{assert.deepEqual(normalizeSkyView(-5,100,200),{yaw:355,pitch:89,fov:100});assert.deepEqual(normalizeSkyView(365,-100,1),{yaw:5,pitch:-89,fov:25});assert.deepEqual(normalizeSkyView(NaN,NaN,NaN),{yaw:0,pitch:15,fov:65})});

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {isRadianceHeader,normalizeSkyView} from './sky-view-state.js';
+import {createSkyExplorer} from './sky-explorer.js';
 import {createSeasonParticles} from './season-particles.js';
 import {seasonFor,seasonOptions} from './season-state.js';
 import {createRenderBudget} from './render-budget.js';
@@ -29,6 +31,7 @@ const caustic={time:{value:0},strength:{value:1}};let realisticWater=null,waterN
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;view.appendChild(renderer.domElement);
 const scene=new T.Scene();let seasonMode='auto';try{const saved=localStorage.getItem('garden3d-season');if(saved==='auto'||Object.hasOwn(seasonOptions,saved))seasonMode=saved}catch{};
 const seasonParticles=createSeasonParticles(scene);let activeSeason='winter';const pmrem=new T.PMREMGenerator(renderer);const env=new RoomEnvironment();const envTarget=pmrem.fromScene(env,.06);scene.environment=envTarget.texture;scene.environmentIntensity=.28;env.dispose();pmrem.dispose();const camera=new T.PerspectiveCamera(43,1,.1,120),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=7;controls.maxDistance=42;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,.4,0);controls.addEventListener('change',invalidate);
+const skyExplorer=createSkyExplorer({scene,renderer,controls,view,invalidate});
 const hemi=new T.HemisphereLight(0xcce5ff,0x777b45,1.7),sun=new T.DirectionalLight(0xffe4b5,3);sun.position.set(-12,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:.5,far:65});sun.shadow.bias=-.0005;scene.add(hemi,sun,sun.target);
 const skyUniforms={night:{value:0},sunDir:{value:sun.position.clone().normalize()},moonDir:{value:new T.Vector3(-.35,.56,-.75).normalize()},sunVisible:{value:1},moonVisible:{value:1}};
 const skyMaterial=new T.ShaderMaterial({uniforms:skyUniforms,side:T.BackSide,depthWrite:false,vertexShader:`
@@ -50,10 +53,26 @@ const contactPoints=[];
 let photoEnvironment=null, disposedEnvironment=false;
 // Real outdoor image-based lighting in daylight; keep the authored moonlit night environment.
 function usePhotoEnvironment(){if(!night&&photoEnvironment){scene.environment=photoEnvironment.texture;scene.environmentIntensity=.65;}}
-new HDRLoader().load(new URL('./pbr/daylight.hdr',import.meta.url).href,hdr=>{if(disposedEnvironment){hdr.dispose();return;}const gen=new T.PMREMGenerator(renderer);try{photoEnvironment=gen.fromEquirectangular(hdr);view.dataset.hdri='on';usePhotoEnvironment();invalidate();}finally{hdr.dispose();gen.dispose();}},undefined,()=>{view.dataset.hdri='fallback';});
+async function loadPhotoEnvironment(){
+ let hdr=null,gen=null;
+ try{
+  const response=await fetch(new URL('./pbr/daylight.hdr',import.meta.url));
+  if(!response.ok)throw Error('HDR unavailable');
+  const bytes=await response.arrayBuffer();
+  if(!isRadianceHeader(bytes))throw Error('Invalid Radiance HDR header');
+  const parsed=new HDRLoader().parse(bytes);
+  if(!parsed?.data||!parsed.width||!parsed.height)throw Error('Invalid HDR payload');
+  if(disposedEnvironment)return;
+  hdr=new T.DataTexture(parsed.data,parsed.width,parsed.height,T.RGBAFormat,parsed.type||T.HalfFloatType);
+  hdr.colorSpace=T.LinearSRGBColorSpace;hdr.minFilter=T.LinearFilter;hdr.magFilter=T.LinearFilter;hdr.generateMipmaps=false;hdr.flipY=true;hdr.needsUpdate=true;
+  gen=new T.PMREMGenerator(renderer);photoEnvironment=gen.fromEquirectangular(hdr);view.dataset.hdri='on';usePhotoEnvironment();invalidate();
+ }catch(error){view.dataset.hdri='fallback';console.warn('Using procedural daylight environment:',error.message);}
+ finally{hdr?.dispose();gen?.dispose();}
+}
+loadPhotoEnvironment();
 try{lighting=createRealisticLighting({renderer,scene,sun,hemi,quality,legacySky:skyMesh});}catch(e){console.warn('Enhanced lighting unavailable',e);}
 
-function cameraView(name='garden'){const p=configs[style].pond;const targets={garden:[0,.4,0,17,13,19],pond:[p[0],-.12,p[1],p[0]+2,5.4,p[1]+7],waterfall:[p[0]-p[2]+.4,1,p[1]-.2,p[0]-p[2]+4,3,p[1]+4.2],trees:[-9,3,7,-4,3.6,12],path:[0,.4,9,1.8,1.7,12.5],maple:[-9,2.7,7,-3,3.1,10],ginkgo:[9,3,7,3,3.7,11]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){cameraView('garden');$('camera-view').value='garden'}reset();
+function cameraView(name='garden'){skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,.4,0,17,13,19],pond:[p[0],-.12,p[1],p[0]+2,5.4,p[1]+7],waterfall:[p[0]-p[2]+.4,1,p[1]-.2,p[0]-p[2]+4,3,p[1]+4.2],trees:[-9,3,7,-4,3.6,12],path:[0,.4,9,1.8,1.7,12.5],maple:[-9,2.7,7,-3,3.1,10],ginkgo:[9,3,7,3,3.7,11]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){cameraView('garden');$('camera-view').value='garden'}reset();
 function mesh(g,m,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function beam(a,b,r1,r2,m,parent){const d=b.clone().sub(a),o=mesh(new T.CylinderGeometry(r2,r1,d.length(),8),m,parent);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
 const temp=new T.Object3D();
@@ -97,7 +116,7 @@ if(real){for(const [x,z] of [[-9,-8],[9,-8],[-9,7],[9,7]])contactPoints.push({x,
 const modelOwner=world;view.dataset.models='fallback';if(real&&quality!=='Low'){addApprovedModels(modelOwner,{pond:p,pathClear,quality,isCurrent:()=>world===modelOwner&&!!modelOwner.parent&&!disposedEnvironment}).then(result=>{if(world===modelOwner&&modelOwner.parent){view.dataset.models=result.loaded+'/'+result.requested;invalidate();}}).catch(e=>console.warn('Approved models fallback',e));}
 photoReady().then(r=>{if(world===modelOwner){view.dataset.pbr=r.loaded+'/'+r.requested;invalidate();}});updateMotion();applyLight();status.textContent=configs[style].name+' · live WebGL';}
 function applyLight(){invalidate();pondSurface?.update(elapsed,night);wildlife?.update(elapsed,night);caustic.strength.value=night?.08:1;skyUniforms.night.value=night?1:0;if(lighting){lighting.setNight(night,lanterns);usePhotoEnvironment();return;}scene.background=new T.Color(night?0x142b43:0xaccdd9);scene.fog=new T.Fog(night?0x142b43:0xaccdd9,26,68);hemi.color.set(night?0x8ca9d4:0xcce5ff);hemi.groundColor.set(night?0x454e55:0x777b45);scene.environmentIntensity=night?.09:.28;hemi.intensity=night?.55:1.12;sun.position.set(night?-10:-12,night?16:18,night?-21:10);sun.color.set(night?0xadc9ff:0xffe4b5);sun.intensity=night?.65:3.0;renderer.toneMappingExposure=night?.85:1.03;lanterns.forEach(({glow,lamp})=>{glow.emissiveIntensity=night?2:.1;lamp.intensity=night?6:0})}
-function resize(){invalidate();seasonParticles.setQuality(quality);const w=view.clientWidth,h=view.clientHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='Low'?1:quality==='High'?2:1.5));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
+function resize(){invalidate();seasonParticles.setQuality(quality);const w=view.clientWidth,h=view.clientHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='Low'?1:quality==='High'?2:1.5));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();skyExplorer.resize(w,h);renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
 new ResizeObserver(resize).observe(view);
 document.querySelectorAll('[data-style]').forEach(b=>b.addEventListener('click',()=>{style=b.dataset.style;document.querySelectorAll('[data-style]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('saved').textContent='';build();cameraView($('camera-view').value)}));
 // Bangkok garden clock: automatic real time, manual preview, explicit lighting override.
@@ -120,6 +139,7 @@ function tickGardenClock(){
  skyUniforms.sunDir.value.set(...solar);skyUniforms.moonDir.value.set(...lunar);
  skyUniforms.sunVisible.value=Number(state.sunVisible);skyUniforms.moonVisible.value=Number(state.moonVisible);
  lighting?.setCelestial?.({solar,lunar,sunVisible:state.sunVisible,moonVisible:state.moonVisible});
+ skyExplorer.setCelestial(state);
  const describe=(name,pos,visible)=>name+' '+pos.az.toFixed(1)+'° az / '+pos.alt.toFixed(1)+'° alt'+(visible?'':' (not shown)');
  $('sky-position').textContent=describe('Sun',state.solar,state.sunVisible)+' · '+describe('Moon',state.lunar,state.moonVisible)+' · Approximate Bangkok sky';
  const skyKey=[Math.floor(date.getTime()/60000),state.night,state.manual,state.sunVisible,state.moonVisible].join('|');if(skyKey!==renderedSkyKey){renderedSkyKey=skyKey;invalidate();}
@@ -144,14 +164,14 @@ renderer.setAnimationLoop(now=>{
  const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
  if(document.hidden||contextLost){measureStart=now;frames=0;wasHidden=true;return;}
  if(wasHidden){wasHidden=false;invalidate();}
- controls.update();
+ if(!skyExplorer.active)controls.update();
  if(!renderBudget.consume({playing,visible:true}))return;
  if(playing){elapsed+=dt;updateMotion()}
- renderer.render(scene,camera);frames++;renderedFrames++;
+ if(skyExplorer.active)skyExplorer.render(lighting?.sky||skyMesh);else renderer.render(scene,camera);frames++;renderedFrames++;
  view.dataset.renderFrames=String(renderedFrames);
  const detail=(view.dataset.pbr?' · PBR '+view.dataset.pbr:'')+(view.dataset.hdri==='on'&&!night?' · HDRI':'')+' · Models '+view.dataset.models;
  if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;}
  else if(now-measureStart>=2000){status.textContent=configs[style].name+' · '+quality+' · '+Math.round(frames*1000/(now-measureStart))+' FPS'+detail;measureStart=now;frames=0;}
 });
-window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;status.textContent='Graphics context lost. Reload this review page if the scene does not recover.'});renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;invalidate();status.textContent=configs[style].name+' · live WebGL'});

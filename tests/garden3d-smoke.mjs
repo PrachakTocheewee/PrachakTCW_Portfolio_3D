@@ -55,6 +55,16 @@ try{
    await page.waitForTimeout(1500);
    const framesAfter=Number(await view.getAttribute('data-render-frames'));
    assert.ok(framesAfter-framesBefore<=2,'Paused scene continuously renders: '+(framesAfter-framesBefore));
+   await page.locator('#sky-toggle').click();
+   assert.equal(await view.getAttribute('data-sky-explorer'),'on');
+   const skyTime=await view.getAttribute('data-sky-time');
+   await view.locator('canvas').press('ArrowRight');
+   assert.equal(await view.getAttribute('data-sky-yaw'),'5.00');
+   assert.equal(await view.getAttribute('data-sky-time'),skyTime);
+   await page.locator('#sky-north').click();
+   assert.equal(await view.getAttribute('data-sky-yaw'),'0.00');
+   await page.locator('#sky-toggle').click();
+   assert.equal(await view.getAttribute('data-sky-explorer'),'off');
    await page.locator('#clock-auto').click();
    assert.equal(await page.locator('#clock-auto').getAttribute('aria-pressed'),'true');
    await page.locator('#camera-view').selectOption('pond');
