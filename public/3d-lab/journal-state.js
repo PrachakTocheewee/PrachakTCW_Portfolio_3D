@@ -1,6 +1,6 @@
 import {names} from './event-schedule.js';
 export const JOURNAL_KEY='portfolio-3d-journal-v1';
-export const discoveries=Object.freeze({pond:'Koi pond',waterfall:'Waterfall',trees:'Tree canopy',path:'Wildflower path',maple:'Japanese maple',ginkgo:'Ginkgo',sky:'Sky explorer'});
+export const discoveries=Object.freeze({pond:'Koi pond',waterfall:'Waterfall',trees:'Tree canopy',path:'Wildflower path',maple:'Japanese maple',ginkgo:'Ginkgo',sky:'Sky explorer',lantern:'Secret stone lantern',birthday:'Birthday garden wish',anniversary:'Garden anniversary'});
 const validId=id=>typeof id==='string'&&(Object.hasOwn(discoveries,id)||id.startsWith('event:')&&Object.hasOwn(names,id.slice(6))||/^finale:(20|40|60)$/.test(id));
 export function cleanJournal(value){
  if(!Array.isArray(value))return [];

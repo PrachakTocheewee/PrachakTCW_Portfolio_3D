@@ -39,6 +39,7 @@ try{
    assert.ok(canvas.w>0&&canvas.h>0,'Canvas has zero dimensions');
    await page.waitForFunction(()=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>0,{},{timeout:120000});
    assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
+   assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
    await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');
    await page.locator('#clock-preview').click();
