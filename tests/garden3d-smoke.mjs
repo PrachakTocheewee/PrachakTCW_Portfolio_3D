@@ -37,6 +37,8 @@ try{
    const view=page.locator('#viewport');
    const canvas=await view.locator('canvas').evaluate(c=>({w:c.width,h:c.height}));
    assert.ok(canvas.w>0&&canvas.h>0,'Canvas has zero dimensions');
+   await page.waitForFunction(()=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>0,{},{timeout:120000});
+   assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
    await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');
    await page.locator('#clock-preview').click();
@@ -49,6 +51,10 @@ try{
    assert.equal(await view.getAttribute('data-sky-time'),'2026-12-24T17:00:00.000Z');
    assert.equal(await view.getAttribute('data-sun-visible'),'false');
    assert.equal(await view.getAttribute('data-moon-visible'),String(Number(await view.getAttribute('data-moon-alt'))>=0));
+   const framesBefore=Number(await view.getAttribute('data-render-frames'));
+   await page.waitForTimeout(1500);
+   const framesAfter=Number(await view.getAttribute('data-render-frames'));
+   assert.ok(framesAfter-framesBefore<=2,'Paused scene continuously renders: '+(framesAfter-framesBefore));
    await page.locator('#clock-auto').click();
    assert.equal(await page.locator('#clock-auto').getAttribute('aria-pressed'),'true');
    await page.locator('#camera-view').selectOption('pond');

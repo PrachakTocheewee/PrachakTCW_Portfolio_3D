@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createRenderBudget} from '../public/3d-lab/render-budget.js';
+test('paused scene paints once and stops until invalidated',()=>{const b=createRenderBudget();assert.equal(b.consume(),true);assert.equal(b.consume(),false);b.invalidate();b.invalidate();assert.equal(b.consume(),true);assert.equal(b.consume(),false)});
+test('playing renders continuously, paused resumes demand rendering',()=>{const b=createRenderBudget();assert.equal(b.consume({playing:true}),true);assert.equal(b.consume({playing:true}),true);assert.equal(b.consume(),false)});
+test('hidden scene preserves pending invalidation',()=>{const b=createRenderBudget();assert.equal(b.consume({playing:true,visible:false}),false);assert.equal(b.consume(),true);assert.equal(b.consume(),false);b.invalidate();assert.equal(b.consume({visible:false}),false);assert.equal(b.consume(),true)});
