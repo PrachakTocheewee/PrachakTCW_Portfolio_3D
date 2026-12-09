@@ -69,11 +69,11 @@ try{
    assert.equal(await view.getAttribute('data-sky-time'),'2026-12-25T05:00:00.000Z');
    assert.equal(await view.getAttribute('data-sun-visible'),'true');
    assert.equal(await view.getAttribute('data-moon-visible'),'false');
-   assert.ok(Number(await view.getAttribute('data-sun-alt'))>45);
+   assert.ok(Number(await view.getAttribute('data-sun-alt'))>45);const noonLight=Number(await view.getAttribute('data-direct-light'));assert.ok(noonLight>2);const noonDirection=JSON.parse(await view.getAttribute('data-light-direction'));assert.ok(noonDirection[1]>.7);
    await page.locator('#clock-time').fill('00:00');
    await page.locator('#clock-preview').click();
    assert.equal(await view.getAttribute('data-sky-time'),'2026-12-24T17:00:00.000Z');
-   assert.equal(await view.getAttribute('data-sun-visible'),'false');
+   assert.equal(await view.getAttribute('data-sun-visible'),'false');assert.ok(Number(await view.getAttribute('data-direct-light'))<noonLight);
    assert.equal(await view.getAttribute('data-moon-visible'),String(Number(await view.getAttribute('data-moon-alt'))>=0));
    console.log('Calendar day/night verified '+width+'x'+height);
    const framesBefore=Number(await view.getAttribute('data-render-frames'));

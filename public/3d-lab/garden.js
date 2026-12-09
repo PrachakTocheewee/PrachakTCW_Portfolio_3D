@@ -159,6 +159,7 @@ function tickGardenClock(){
  skyUniforms.sunDir.value.set(...solar);skyUniforms.moonDir.value.set(...lunar);
  skyUniforms.sunVisible.value=Number(state.sunVisible);skyUniforms.moonVisible.value=Number(state.moonVisible);
  lighting?.setCelestial?.({solar,lunar,sunVisible:state.sunVisible,moonVisible:state.moonVisible});
+ view.dataset.lightDirection=JSON.stringify(sun.position.clone().normalize().toArray());view.dataset.directLight=sun.intensity.toFixed(3);invalidateShadows();
  skyExplorer.setCelestial(state,date);
  const describe=(name,pos,visible)=>name+' '+pos.az.toFixed(1)+'° az / '+pos.alt.toFixed(1)+'° alt'+(visible?'':' (not shown)');
  $('sky-position').textContent=describe('Sun',state.solar,state.sunVisible)+' · '+describe('Moon',state.lunar,state.moonVisible)+' · Approximate Bangkok sky';
