@@ -22,3 +22,5 @@ button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{c
 #finale-detail:not([hidden]){display:grid;gap:6px;padding:12px 0}#finale-progress{width:100%;accent-color:var(--mint)}#finale-time{color:var(--muted)}
 
 .journal-replays{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}.journal-replays h3{font-size:15px;margin:4px 0}button:disabled{cursor:not-allowed;opacity:.55}#garden-journal[open]{overflow-wrap:anywhere}
+
+html[data-embedded='true'] main{padding-top:12px}html[data-embedded='true'] .kicker{margin-top:12px}html[data-embedded='true'] h1{font-size:clamp(25px,4vw,42px)}html[data-embedded='true'] #viewport{height:clamp(300px,65vh,760px)}

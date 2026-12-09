@@ -27,7 +27,7 @@ try{
    if(!target.startsWith(threeRoot+sep)){await route.abort();return}
    try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
   });
-  const page=await context.newPage();page.setDefaultTimeout(90000); // Software WebGL CI may block on initial shader compilation; do not bypass actual click checks.
+  const host=await context.newPage();host.setDefaultTimeout(90000);let page=host; // Software WebGL CI may block on initial shader compilation; do not bypass actual click checks.
   const captures=[];let view,phase='startup',failure=null;const browserErrors=[];console.log('Begin 3D review '+width+'x'+height);
   async function capture(name){
    await view.scrollIntoViewIfNeeded({timeout:120000});
@@ -44,9 +44,14 @@ try{
   }
   const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error'){if(browserErrors.length<50)browserErrors.push(m.text());console.error('Browser console:',m.text())}});page.on('crash',()=>{browserErrors.push('Page crashed');console.error('3D browser page crashed '+width+'x'+height)});
   try{
-   await page.goto(base,{waitUntil:'domcontentloaded'});
-   await page.getByRole('link',{name:'Explore 3D Garden ↗',exact:true}).click();
-   await page.waitForURL('**/3d-lab/');
+   await host.goto(base,{waitUntil:'domcontentloaded'});
+   await host.waitForFunction(()=>document.documentElement.dataset.focus==='on');
+   assert.equal(await host.locator('iframe.garden3d-frame').count(),0,'Focus mode must not mount WebGL');
+   assert.equal(await host.locator('#about h1').isVisible(),true);
+   await host.getByRole('button',{name:'Explore 3D Garden ↗',exact:true}).click();
+   const modal=host.getByRole('dialog',{name:'Enchanted Garden 3D'});await modal.waitFor({state:'visible'});
+   const frame=await modal.locator('iframe.garden3d-frame').elementHandle();page=await frame.contentFrame();assert.ok(page,'Embedded garden frame not found');
+   await page.waitForURL('**/3d-lab/?embedded=1');assert.equal(new URL(host.url()).pathname,'/');
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.engineError||document.querySelector('#viewport canvas'),{},{timeout:120000});
    assert.equal(await page.locator('#viewport').getAttribute('data-engine-error'),null,'3D engine failed during module import: '+await page.locator('#status').innerText());
    await page.locator('#viewport canvas').waitFor({state:'visible',timeout:120000});
@@ -140,11 +145,11 @@ try{
    await view.scrollIntoViewIfNeeded();
    if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});assert.equal(await view.getAttribute('data-models'),'4/4');}
    phase='high quality capture';await capture('high-quality');
-   assert.deepEqual(errors,[]);
-   console.log('PASS 3D Chromium '+width+'x'+height);
+   phase='return to focus';await page.locator('#portfolio-focus-return').click();await host.locator('iframe.garden3d-frame').waitFor({state:'detached'});assert.equal(await host.locator('html').getAttribute('data-focus'),'on');assert.equal(await host.locator('#about h1').isVisible(),true);assert.equal(new URL(host.url()).pathname,'/');assert.deepEqual(errors,[]);
+   console.log('PASS integrated Focus / 3D Explore Chromium '+width+'x'+height);
   }catch(error){
    failure={phase,message:String(error?.message||error),stack:String(error?.stack||'')};console.error('3D review failure',JSON.stringify(failure));
-   try{await page.screenshot({path:resolve(reviewDir,width+'x'+height+'-failure.png'),timeout:15000});}catch{}
+   try{await host.screenshot({path:resolve(reviewDir,width+'x'+height+'-failure.png'),timeout:15000});}catch{}
    throw error;
   }finally{await writeFile(resolve(reviewDir,width+'x'+height+'-render-stats.json'),JSON.stringify({captures,errors,browserErrors,failure},null,2));await context.close()}
   /* finished review context */
