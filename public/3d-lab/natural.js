@@ -2,6 +2,7 @@ import * as T from 'three';
 import {photoMaterial} from './photo-materials.js';
 import {encodeWaterNormal} from './water-normal.js';
 import {meadowProfile} from './meadow-field.js';
+import {landscapeHeight,gardenGroundHeight,landscapeTint} from './landscape-height.js';
 import {applyLeafTransmission} from './leaf-transmission.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const O=new T.Object3D();
@@ -98,14 +99,11 @@ export function applyCaustics(material,uniforms){
 export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  let seed=91873;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
  const terrain=new T.PlaneGeometry(110,110,100,100);terrain.rotateX(-Math.PI/2);
- const a=terrain.attributes.position,colors=[];const near=color(0x657d45),far=color(0x547052),shade=color(0x374e38);
- for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i),edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),outer=Math.max(0,edge-1.1);
- const hill=(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8);
- a.setY(i,T.MathUtils.lerp(-1.55,-.16,t)+hill);
- const n=.5+.5*Math.sin(x*.24+Math.cos(z*.31)*2)*Math.cos(z*.19);
- const c=near.clone().lerp(far,T.MathUtils.smoothstep(edge,1.05,2.8)).lerp(shade,n*.26);colors.push(c.r,c.g,c.b)}
- terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
- const land=new T.Mesh(terrain,photoMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:1}),'ground',42,42,{tint:0xe2e5d7}));land.receiveShadow=true;parent.add(land);
+ const a=terrain.attributes.position,uv=terrain.attributes.uv,colors=[];const near=color(0xffffff),far=color(0xb2c0a5);
+ for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i);a.setY(i,landscapeHeight(x,z));uv.setXY(i,x,-z);const c=near.clone().lerp(far,landscapeTint(x,z));colors.push(c.r,c.g,c.b)}
+ uv.needsUpdate=true;terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
+ const terrainMaterial=groundMaterial();terrainMaterial.vertexColors=true;
+ const land=new T.Mesh(terrain,terrainMaterial);land.name='Continuous woodland terrain';land.receiveShadow=true;parent.add(land);
  const shrubs=[],reeds=[],groundCover=[];
  const leafColors=[0x304c29,0x476d32,0x688344,0x82964d,0x536d38];
  for(let j=0;j<38;j++){const theta=j*6.283/38+.15;const x=p[0]+Math.cos(theta)*(p[2]+.72+rand()*.7),z=p[1]+Math.sin(theta)*(p[3]+.72+rand()*.7);if(excludePath(x,z)||(z>3.4&&Math.abs(x-pathCenter(z))<1.5))continue;
@@ -121,7 +119,7 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  const barkMap=tex(0x6b6049,'bark');barkMap.repeat.set(2,3);
  const woodMat=photoMaterial(new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.045,roughness:1}),'bark',1,3,{tint:0xa79880});
  const addLimb=(from,to,r,c)=>{const d=to.clone().sub(from),q=new T.Quaternion().setFromUnitVectors(V(0,1,0),d.clone().normalize()),e=new T.Euler().setFromQuaternion(q);limbs.push({p:from.clone().add(to).multiplyScalar(.5).toArray(),s:[r,d.length(),r],r:[e.x,e.y,e.z],c})};
- const groundY=(x,z)=>{const edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),outer=Math.max(0,edge-1.1);return T.MathUtils.lerp(-1.55,-.16,t)+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8)};
+ const groundY=gardenGroundHeight;
  function woodlandTree(x,z,h,near,index){
   const base=groundY(x,z),origin=V(x,base,z),lean=V((rand()-.5)*h*.12,0,(rand()-.5)*h*.12);
   const start=origin.clone(),mid=origin.clone().add(lean.clone().multiplyScalar(.28)).add(V(0,h*.46,0)),top=origin.clone().add(lean).add(V(0,h*.91,0));
@@ -152,6 +150,10 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  for(let i=0;i<nearN;i++){const a=(i+.18+rand()*.32)/nearN*6.283,x=Math.cos(a)*(16.2+rand()*2.9),z=Math.sin(a)*(15.3+rand()*3.2);woodlandTree(x,z,(i%5===1?6.4:4.6)+rand()*4.2,true,i)}
  for(let i=0;i<farN;i++){const a=(i+rand()*.72)/farN*6.283,d=23+rand()*13;woodlandTree(Math.cos(a)*d,Math.sin(a)*d,4.1+rand()*5.1,false,i+nearN)}
  // A small curved lanceolate leaf with a raised midrib; instanced for low draw-call cost.
+ // Add irregular grass along the woodland transition, in one additional batch.
+ const edgeGrass=[];const edgeCount=quality==='Low'?250:quality==='High'?1500:800;
+ for(let i=0;i<edgeCount;i++){const theta=rand()*Math.PI*2,r=1.0+rand()*.30,x=Math.cos(theta)*15*r,z=Math.sin(theta)*14*r;if(Math.max(Math.abs(x)/15,Math.abs(z)/14)<.91||excludePath(x,z))continue;const h=(.14+rand()*.25)*(.7+.5*meadowProfile(x,z).moisture);for(let k=0;k<2;k++){const px=x+(rand()-.5)*.16,pz=z+(rand()-.5)*.16;edgeGrass.push({p:[px,gardenGroundHeight(px,pz)-.01,pz],s:[h*.65,h,h],r:[(rand()-.5)*.4,rand()*6.28,0],c:leafColors[i%5]});}}
+ if(edgeGrass.length){const border=instance(new T.ShapeGeometry(reedShape,4),foliageMat,edgeGrass,parent,false);border.name='Woodland transition grass';border.userData.seasonFoliage='meadow';}
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.25,.24,.035,-.34,.55,.015,-.21,.82,-.045,0,1,-.12,.21,.82,-.045,.34,.55,.015,.25,.24,.035,0,.47,.12],3));leafGeo.setIndex([0,1,8,1,2,8,2,3,8,3,4,8,4,5,8,5,6,8,6,7,8,7,0,8]);leafGeo.computeVertexNormals();
  const leafMat=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.79,emissive:0x17200d,emissiveIntensity:.12});
  const needle=new T.BufferGeometry();const needlePos=[],needleIndex=[];for(let j=0;j<7;j++){const a=j*2.399963,base=needlePos.length/3;const dx=Math.cos(a),dz=Math.sin(a);needlePos.push(0,0,0,dx*.27-dz*.12,.40,dz*.27+dx*.12,dx*.43,.92-(j%3)*.08,dz*.43,dx*.27+dz*.12,.40,dz*.27-dx*.12);needleIndex.push(base,base+1,base+2,base,base+2,base+3)}needle.setAttribute('position',new T.Float32BufferAttribute(needlePos,3));needle.setIndex(needleIndex);needle.computeVertexNormals();const broad=leafGeo.clone();broad.scale(1.45,1,1);const geos=[needle,needle,broad,leafGeo,leaf('maple')];for(let i=0;i<species.length;i++){if(nearLeaves[i].length){const batch=instance(geos[i],leafMat,nearLeaves[i],parent,quality==='High');batch.name=species[i].name+' · near';batch.userData.seasonFoliage='woodland';}if(farLeaves[i].length){const batch=instance(geos[i],leafMat,farLeaves[i],parent,false);batch.name=species[i].name+' · distant';batch.userData.seasonFoliage='woodland';}}

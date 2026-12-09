@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gardenGroundHeight} from './landscape-height.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Each build owns its materials, textures and geometries. Never share disposed
 // objects across scene rebuilds or attach a late result to an obsolete scene.
@@ -71,8 +72,7 @@ export async function addRealismTrees(world,{quality,isCurrent}){
  const budget=quality==='High'?240000:105000,loader=new GLTFLoader(),extra=[];
  function place(source,box,item,point,i){
   const outer=new T.Group(),centered=new T.Group(),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
-  const [x,z]=point,edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),o=Math.max(0,edge-1.1);
-  const y=Math.max(0,T.MathUtils.lerp(-1.55,-.16,t)+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,o*.8));
+  const [x,z]=point,y=gardenGroundHeight(x,z);
   centered.position.set(-center.x,-box.min.y,-center.z);centered.add(i?source.clone(true):source);outer.add(centered);
   outer.scale.setScalar(item.height/size.y*(1+i*.07));outer.position.set(x,y,z);outer.rotation.y=i*2.399+item.height;group.add(outer);
  }
