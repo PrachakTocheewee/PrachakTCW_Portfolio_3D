@@ -47,3 +47,25 @@ for(const id of ids){
 }
 await writeFile(resolve(root,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
 console.log('Verified 4 assets, total bytes:',total);
+
+// PBR photographs from the same CC0 source; validated using the existing host,
+// byte-size and checksum checks. An unavailable material keeps its procedural fallback.
+const materials={ground:'forrest_ground_01',rock:'mossy_rock',bark:'bark_brown_02',wood:'wood_planks'};
+const pbrRoot=resolve('public/3d-lab/pbr'),materialManifest={provider:'Poly Haven',license:'CC0',materials:{}};
+for(const [kind,id] of Object.entries(materials)){
+ const stage=resolve(pbrRoot,'.stage-'+kind),target=resolve(pbrRoot,kind);
+ try{
+  const files=await(await request('https://api.polyhaven.com/files/'+id)).json();
+  await rm(stage,{recursive:true,force:true});await mkdir(stage,{recursive:true});
+  for(const channel of ['diff','nor_gl','rough']){
+   const file=files[channel]?.['1k']?.jpg;
+   if(!file)throw Error('Missing 1k JPG '+channel);
+   await download(file,resolve(stage,channel+'.jpg'));
+  }
+  await rm(target,{recursive:true,force:true});await rename(stage,target);
+  materialManifest.materials[kind]={id,source:'https://polyhaven.com/a/'+id,channels:['diff','nor_gl','rough']};
+  console.log('Verified PBR material',kind,id);
+ }catch(error){await rm(stage,{recursive:true,force:true});console.warn('PBR fallback',kind,error.message);}
+}
+await mkdir(pbrRoot,{recursive:true});await writeFile(resolve(pbrRoot,'manifest.json'),JSON.stringify(materialManifest,null,2)+'\n');
+console.log('Verified PBR materials',Object.keys(materialManifest.materials).length+'/4');

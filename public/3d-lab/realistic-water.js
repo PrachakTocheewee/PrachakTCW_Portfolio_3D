@@ -192,7 +192,7 @@ export async function buildPondSurface(parent,p,quality){
  // Capture Water2's internally owned reflection/refraction render targets during its
  // render callback so disposal can release them even though Water2 keeps them private.
  const targets=new Set();
- const surface=new Water(geometry,{color:0xffffff,scale:1.0,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
+ const surface=new Water(geometry,{color:0xffffff,scale:.65,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
  const originalRender=surface.onBeforeRender;
  surface.onBeforeRender=function(renderer,...args){
   const originalSet=renderer.setRenderTarget;
@@ -211,7 +211,7 @@ export async function buildPondSurface(parent,p,quality){
  // Reduce UV displacement without changing the reflection/refraction cameras.
  const distortionPattern=/coord\.xy\s*\+=\s*coord\.z\s*\*\s*normal\.xz\s*\*\s*0\.05\s*;/;
  if(distortionPattern.test(originalFragment)){
-  surface.material.fragmentShader=originalFragment.replace(distortionPattern,'coord.xy += coord.z * normal.xz * 0.018;');
+  surface.material.fragmentShader=originalFragment.replace(distortionPattern,'coord.xy += coord.z * normal.xz * 0.009;');
   surface.material.needsUpdate=true;
  }
  surface.rotation.x=-Math.PI/2;surface.position.set(p[0],-.055,p[1]);surface.name='Planar pond reflection and refraction';parent.add(surface);
@@ -242,6 +242,6 @@ export async function buildPondSurface(parent,p,quality){
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.79,.91,1.0,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
- function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.025:.20;surface.material.uniforms.color.value.set(night?0xe3eaf4:0xffffff);}
+ function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.009:.045;surface.material.uniforms.color.value.set(night?0xc5d6df:0xe7f2e9);}
  return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }

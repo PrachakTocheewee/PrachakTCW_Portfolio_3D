@@ -34,11 +34,13 @@ try{
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.inView==='true',{},{timeout:120000});
    // Wait for a fresh frame after changing an event or camera, then save real browser output.
    const before=Number(await view.getAttribute('data-render-frames'));
-   await page.waitForFunction(n=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>n||document.querySelector('#viewport')?.dataset.inView==='true',before,{timeout:120000});
+   // Request a guaranteed invalidated frame before capture, even in paused mode.
+   await view.locator('canvas').evaluate(c=>c.dispatchEvent(new Event('garden-review-frame')));
+   await page.waitForFunction(n=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>n,before,{timeout:120000});
    const stats=JSON.parse(await view.getAttribute('data-render-stats')||'{}');
    assert.ok(stats.calls>0&&stats.geometries>0&&stats.width>0&&stats.height>0,'Missing render counters');
    await view.screenshot({path:resolve(reviewDir,width+'x'+height+'-'+name+'.png'),timeout:120000,animations:'disabled'});
-   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),stats});
+   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),pbr:await view.getAttribute('data-pbr'),stats});
   }
   const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error')console.error('Browser console:',m.text())});page.on('crash',()=>console.error('3D browser page crashed '+width+'x'+height));
   try{
