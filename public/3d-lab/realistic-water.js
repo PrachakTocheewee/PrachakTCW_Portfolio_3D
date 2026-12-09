@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {withExistingShadows} from './water-render-budget.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
-import {dragonPose,dragonVertex} from './dragon-morph.js';
+import {dragonPose,dragonVertex,dragonFlight} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
 // Layered cascades, foamy impact and ripples, using the same pond coordinate system.
 // No external assets, no ray-traced claims. Caller owns and disposes group resources.
@@ -124,15 +124,22 @@ export function buildKoiSchool(parent,p,quality){
   const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
   const attachments=g.children.filter(o=>o!==body).map(o=>({o,rest:o.position.clone()}));
   const features=createDragonFeatures(patchHex,i);g.add(features.group);
-  fish.push({g,geo,rest:Float32Array.from(positions),tail,fins,attachments,features,...koiOrbit(i,variants.length),name});
+  fish.push({g,body,geo,rest:Float32Array.from(positions),tail,fins,attachments,features,...koiOrbit(i,variants.length),name});
  }
+ function clearEncounter(){if(!encounter)return;encounter.replacement.removeFromParent();encounter.replacementGeometry.dispose();fish[encounter.index].g.scale.setScalar(1);encounter=null;}
  function update(t){
-  if(encounter&&dragonPose(t-encounter.start).done)encounter=null;
+  if(encounter&&dragonPose(t-encounter.start).done)clearEncounter();
   for(let i=0;i<fish.length;i++){
    const {g,geo,rest,tail,fins,attachments,features,phase,radiusX,radiusZ}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*radiusX,rz=p[3]*radiusZ,wobble=.12*Math.sin(a*3+phase);
    g.position.set(p[0]+Math.cos(a)*rx+wobble,-.255+.012*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);
    g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));
    const pose=encounter?.index===i?dragonPose(t-encounter.start):null,attr=geo.attributes.position;
+   g.scale.setScalar(1);
+   if(pose){
+    // Replacement is a distinct visible object during flight, with its own undeformed body.
+    const replacement=encounter.replacement;replacement.position.copy(g.position);replacement.rotation.copy(g.rotation);replacement.visible=pose.replacement>.001;replacement.scale.setScalar(Math.max(.001,pose.replacement));
+    encounter.stage=pose.stage;const delta=dragonFlight(pose,a);g.position.x+=delta.x;g.position.y+=delta.y;g.position.z+=delta.z;g.scale.setScalar(Math.max(.001,pose.scale));
+   }
    for(let j=0;j<attr.count;j++){
     const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2],amp=.085*Math.pow(T.MathUtils.clamp((.25-x)/.69,0,1),1.5),sway=amp*Math.sin(t*5.2+x*7+phase);
     if(pose)attr.setXYZ(j,...dragonVertex(x,y,z+sway,pose,t));else attr.setXYZ(j,x,y,z+sway);
@@ -145,11 +152,17 @@ export function buildKoiSchool(parent,p,quality){
    features.update(t,pose?.details||0);
   }
  }
- function triggerDragon(t){if(encounter)return false;encounter={index:nextDragon++%fish.length,start:t};return true}
- function cancelDragon(t){encounter=null;update(t)}
- function dragonState(){return encounter?{active:true,name:fish[encounter.index].name}:{active:false,name:''}}
+ function triggerDragon(t){
+  if(encounter)return false;const index=nextDragon++%fish.length,source=fish[index];
+  const replacement=new T.Group();replacement.name=source.name+' replacement koi';replacement.visible=false;
+  const replacementGeometry=source.geo.clone();replacementGeometry.attributes.position.array.set(source.rest);replacementGeometry.attributes.position.needsUpdate=true;replacementGeometry.computeVertexNormals();
+  for(const o of source.g.children){if(o===source.features.group)continue;const copy=o.clone(true);if(o===source.body)copy.geometry=replacementGeometry;replacement.add(copy);}
+  group.add(replacement);encounter={index,start:t,replacement,replacementGeometry,stage:'Emerging'};return true;
+ }
+ function cancelDragon(t){clearEncounter();update(t)}
+ function dragonState(){return encounter?{active:true,name:fish[encounter.index].name,stage:encounter.stage}:{active:false,name:'',stage:'idle'}}
 
- update(0);return {group,count:fish.length,update,triggerDragon,cancelDragon,dragonState,dispose(){group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
+ update(0);return {group,count:fish.length,update,triggerDragon,cancelDragon,dragonState,dispose(){clearEncounter();group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material)});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose())}};
 }
 
 /** Planar reflection/refraction using Three Water2, plus procedural moving normals.

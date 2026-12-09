@@ -92,9 +92,11 @@ try{
    await page.locator('#event-kind').selectOption('lotus');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lotus');await page.locator('#event-stop').click();assert.equal(await view.getAttribute('data-event'),'idle');
    await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'Kohaku');
+   assert.equal(await view.getAttribute('data-dragon-stage'),'Emerging');
    assert.ok((await page.locator('#dragon-note').innerText()).includes('Paused'));
    await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'idle');
+   assert.equal(await view.getAttribute('data-dragon-stage'),'idle');
    await page.locator('#quality').selectOption('Low');
    assert.equal(await view.getAttribute('data-models'),'fallback');
    await page.locator('#quality').selectOption('Medium');

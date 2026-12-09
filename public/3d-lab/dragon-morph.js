@@ -1,11 +1,21 @@
-export const DRAGON_DURATION=14;
+// A continuous head-first emergence, full dragon flight and separate koi replacement.
+export const DRAGON_DURATION=22;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>{const v=clamp(x);return v*v*(3-2*v)};
 export function dragonPose(seconds){
- const t=Math.max(0,Number.isFinite(seconds)?seconds:0),fade=1-ease((t-10)/4);
- return {rise:ease(t/2.8)*fade,stretch:ease((t-1)/4.1)*fade,details:ease((t-.7)/2.5)*fade,done:t>=DRAGON_DURATION};
+ const t=Math.max(0,Number.isFinite(seconds)?seconds:0);
+ const flight=ease((t-5.2)/15),replacement=ease((t-9)/3);
+ return {rise:ease(t/2.8),stretch:ease((t-1)/4.1),details:ease((t-.7)/2.5),
+  flight,replacement,scale:1-ease((t-19)/3),done:t>=DRAGON_DURATION,
+  stage:t<2.8?'Emerging':t<5.2?'Transforming':t<9?'Taking flight':t<12?'New koi arriving':'Flying away'};
 }
 export function dragonVertex(x,y,z,pose,time){
  const u=clamp((x+.44)/.87),a=1-u;
- return [x-2.4*a*pose.stretch,y+1.85*(.05+.95*u*u)*pose.rise,z+Math.sin(time*2.1+a*5.4)*a*a*.34*pose.stretch];
+ // Tail follows the ascending head, with a longer travelling wave as the body grows.
+ return [x-2.4*a*pose.stretch,y+1.85*(.05+.95*u*u)*pose.rise+
+  Math.sin(time*2.1-a*5.4)*a*.13*pose.stretch,
+  z+Math.sin(time*2.1+a*5.4)*a*a*.34*pose.stretch];
+}
+export function dragonFlight(pose,angle){
+ return {x:Math.cos(angle)*12*pose.flight,y:15*pose.flight,z:Math.sin(angle)*12*pose.flight};
 }
