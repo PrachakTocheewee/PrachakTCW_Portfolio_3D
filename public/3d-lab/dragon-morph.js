@@ -19,3 +19,10 @@ export function dragonVertex(x,y,z,pose,time){
 export function dragonFlight(pose,angle){
  return {x:Math.cos(angle)*12*pose.flight,y:15*pose.flight,z:Math.sin(angle)*12*pose.flight};
 }
+
+// All secondary features grow after the head and follow the same body deformation.
+export function dragonAppendagePose(seconds){
+ const t=Math.max(0,Number.isFinite(seconds)?seconds:0);
+ return {legs:ease((t-1.9)/3.3),tail:ease((t-2.8)/2.4),
+  ripple:clamp((t-.5)/3.5),splash:ease((t-.45)/.45)*(1-ease((t-2.5)/1.1))};
+}

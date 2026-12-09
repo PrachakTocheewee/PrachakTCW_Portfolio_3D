@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {dragonAppendagePose} from '../public/3d-lab/dragon-morph.js';
+test('appendages begin after head rise and fully emerge during flight',()=>{const start=dragonAppendagePose(0);assert.equal(start.legs,0);assert.equal(start.tail,0);assert.equal(dragonAppendagePose(2).tail,0);const flight=dragonAppendagePose(6);assert.equal(flight.legs,1);assert.equal(flight.tail,1);assert.equal(flight.splash,0)});
+test('splash begins at emergence and ends before flight',()=>{assert.equal(dragonAppendagePose(0).splash,0);assert.ok(dragonAppendagePose(1).splash>.9);assert.equal(dragonAppendagePose(4).splash,0);for(let t=0;t<=22;t+=.1)for(const v of Object.values(dragonAppendagePose(t)))assert.ok(v>=0&&v<=1)});

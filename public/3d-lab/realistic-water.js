@@ -3,6 +3,7 @@ import {withExistingShadows} from './water-render-budget.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
 import {dragonPose,dragonVertex,dragonFlight} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
+import {createDragonAppendages,createEmergenceSplash} from './dragon-appendages.js';
 // Layered cascades, foamy impact and ripples, using the same pond coordinate system.
 // No external assets, no ray-traced claims. Caller owns and disposes group resources.
 export function buildCascade(parent,x,z,quality,stone){
@@ -83,7 +84,7 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
 export function buildKoiSchool(parent,p,quality){
  const group=new T.Group();group.name='Eight submerged koi';parent.add(group);
  const variants=koiVariants;
- let encounter=null,nextDragon=0;
+ let encounter=null,nextDragon=0;const splash=createEmergenceSplash(group,quality);
  const fish=[],segments=quality==='Low'?16:quality==='High'?40:28,rings=quality==='Low'?12:quality==='High'?20:16;
  for(let i=0;i<variants.length;i++){
   const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
@@ -119,18 +120,19 @@ export function buildKoiSchool(parent,p,quality){
   const barbelMat=new T.MeshStandardMaterial({color:baseHex,roughness:.65});
   for(const sign of [-1,1]){
    const curve=new T.QuadraticBezierCurve3(new T.Vector3(.386,-.023,sign*.043),new T.Vector3(.414,-.042,sign*.063),new T.Vector3(.385,-.064,sign*.079));
-   g.add(new T.Mesh(new T.TubeGeometry(curve,quality==='Low'?5:9,.004,5,false),barbelMat));
+   const anchor=new T.Vector3(.386,-.023,sign*.043),barbel=new T.Mesh(new T.TubeGeometry(curve,quality==='Low'?5:9,.004,5,false),barbelMat);barbel.geometry.translate(-anchor.x,-anchor.y,-anchor.z);barbel.position.copy(anchor);g.add(barbel);
   }
   const dorsal=new T.Shape();dorsal.moveTo(.10,0);dorsal.quadraticCurveTo(-.06,.12,-.26,.015);dorsal.lineTo(-.19,0);const dm=new T.Mesh(new T.ShapeGeometry(dorsal,12),finMat);dm.position.y=.095;g.add(dm);
   const attachments=g.children.filter(o=>o!==body).map(o=>({o,rest:o.position.clone()}));
-  const features=createDragonFeatures(patchHex,i);g.add(features.group);
-  fish.push({g,body,geo,rest:Float32Array.from(positions),tail,fins,attachments,features,...koiOrbit(i,variants.length),name});
+  const features=createDragonFeatures(patchHex,i);g.add(features.group);const appendages=createDragonAppendages(patchHex,i);g.add(appendages.root);
+  fish.push({g,body,geo,rest:Float32Array.from(positions),tail,fins,attachments,features,appendages,...koiOrbit(i,variants.length),name});
  }
- function clearEncounter(){if(!encounter)return;encounter.replacement.removeFromParent();encounter.replacementGeometry.dispose();fish[encounter.index].g.scale.setScalar(1);encounter=null;}
+ function clearEncounter(){if(!encounter)return;splash.stop();encounter.replacement.removeFromParent();encounter.replacementGeometry.dispose();fish[encounter.index].g.scale.setScalar(1);encounter=null;}
  function update(t){
   if(encounter&&dragonPose(t-encounter.start).done)clearEncounter();
+  if(encounter)splash.update(t-encounter.start);
   for(let i=0;i<fish.length;i++){
-   const {g,geo,rest,tail,fins,attachments,features,phase,radiusX,radiusZ}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*radiusX,rz=p[3]*radiusZ,wobble=.12*Math.sin(a*3+phase);
+   const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*radiusX,rz=p[3]*radiusZ,wobble=.12*Math.sin(a*3+phase);
    g.position.set(p[0]+Math.cos(a)*rx+wobble,-.255+.012*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);
    g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));
    const pose=encounter?.index===i?dragonPose(t-encounter.start):null,attr=geo.attributes.position;
@@ -149,15 +151,15 @@ export function buildKoiSchool(parent,p,quality){
    tail.position.z+=.085*Math.sin(t*5.2-.44*7+phase);tail.rotation.y=-Math.atan(.085*(7*Math.cos(t*5.2-.44*7+phase)-1.5/.69*Math.sin(t*5.2-.44*7+phase)));
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
    if(pose)features.group.position.set(...dragonVertex(.38,.035,0,pose,t));
-   features.update(t,pose?.details||0);
+   features.update(t,pose?.details||0);appendages.update(t,encounter?.index===i?t-encounter.start:0,pose);
   }
  }
  function triggerDragon(t){
   if(encounter)return false;const index=nextDragon++%fish.length,source=fish[index];
   const replacement=new T.Group();replacement.name=source.name+' replacement koi';replacement.visible=false;
   const replacementGeometry=source.geo.clone();replacementGeometry.attributes.position.array.set(source.rest);replacementGeometry.attributes.position.needsUpdate=true;replacementGeometry.computeVertexNormals();
-  for(const o of source.g.children){if(o===source.features.group)continue;const copy=o.clone(true);if(o===source.body)copy.geometry=replacementGeometry;replacement.add(copy);}
-  group.add(replacement);encounter={index,start:t,replacement,replacementGeometry,stage:'Emerging'};return true;
+  for(const o of source.g.children){if(o===source.features.group||o===source.appendages.root)continue;const copy=o.clone(true);if(o===source.body)copy.geometry=replacementGeometry;replacement.add(copy);}
+  group.add(replacement);splash.start(source.g.position.x+.4*Math.cos(source.g.rotation.y),source.g.position.z-.4*Math.sin(source.g.rotation.y));encounter={index,start:t,replacement,replacementGeometry,stage:'Emerging'};return true;
  }
  function cancelDragon(t){clearEncounter();update(t)}
  function dragonState(){return encounter?{active:true,name:fish[encounter.index].name,stage:encounter.stage}:{active:false,name:'',stage:'idle'}}
