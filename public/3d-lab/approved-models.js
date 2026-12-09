@@ -66,13 +66,13 @@ export async function addRealismTrees(world,{quality,isCurrent}){
  const base=new URL('./approved-assets/',import.meta.url);
  let manifest;try{const r=await fetch(new URL('realism-manifest.json',base));if(!r.ok)return result;manifest=await r.json();}catch{return result}
  if(!isCurrent())return result;
- const group=new T.Group();group.name='Detailed background vegetation';group.userData.approvedModelGroup=true;world.add(group);
- const plan=[{id:'pine_tree_01',height:8.8,points:[[-12,-17],[14,-15],[-20,4]]},{id:'fir_tree_01',height:8.2,points:[[6,-17],[-20,-7],[17,8]]},{id:'tree_small_02',height:5.1,points:[[-16,11],[16,13],[0,-16]]}];
+ const group=new T.Group();group.name='Detailed natural undergrowth';group.userData.approvedModelGroup=true;world.add(group);
+ const plan=[{id:'shrub_03',height:.85,points:[[-7,9],[7,10],[-11,5]]},{id:'shrub_02',height:1.65,points:[[-12,-8],[12,-9],[-13,3]]},{id:'shrub_04',height:.70,points:[[10,6],[-9,11],[11,-3]]}];
  const budget=quality==='High'?240000:105000,loader=new GLTFLoader(),extra=[];
  function place(source,box,item,point,i){
   const outer=new T.Group(),centered=new T.Group(),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
   const [x,z]=point,edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),o=Math.max(0,edge-1.1);
-  const y=T.MathUtils.lerp(-1.55,-.16,t)+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,o*.8);
+  const y=Math.max(0,T.MathUtils.lerp(-1.55,-.16,t)+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,o*.8));
   centered.position.set(-center.x,-box.min.y,-center.z);centered.add(i?source.clone(true):source);outer.add(centered);
   outer.scale.setScalar(item.height/size.y*(1+i*.07));outer.position.set(x,y,z);outer.rotation.y=i*2.399+item.height;group.add(outer);
  }
@@ -84,8 +84,8 @@ export async function addRealismTrees(world,{quality,isCurrent}){
    if(!isCurrent()){release(source);break}
    let count=0;source.traverse(o=>{if(o.isMesh){count+=(o.geometry.index?.count||o.geometry.attributes.position?.count||0)/3;o.castShadow=false;o.receiveShadow=true;}});
    const box=new T.Box3().setFromObject(source),size=box.getSize(new T.Vector3());
-   if(!count||!Number.isFinite(size.y)||size.y<.001||result.triangles+count>budget){release(source);continue;}
-   place(source,box,item,item.points[0],0);result.triangles+=count;result.loaded++;result.instances++;
+   if(!count||!Number.isFinite(size.y)||size.y<.001||result.triangles+count>budget){console.warn('Detailed vegetation geometry budget',item.id,count,budget-result.triangles);release(source);continue;}
+   place(source,box,item,item.points[0],0);result.triangles+=count;result.loaded++;result.instances++;console.log('Detailed vegetation loaded',item.id,count);
    if(quality==='High')extra.push({source,box,item,count});
   }catch(error){if(source&&!source.parent)release(source);console.warn('Detailed vegetation fallback',item.id,error.message);}
  }

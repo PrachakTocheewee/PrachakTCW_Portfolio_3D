@@ -25,7 +25,7 @@ async function download(info,path){
  if(info.size!==undefined&&Number(info.size)!==bytes.length)throw Error('Size mismatch');
  if(info.md5&&createHash('md5').update(bytes).digest('hex')!==info.md5.toLowerCase())throw Error('MD5 mismatch');
  if(path.endsWith('.jpg')&&!isJpeg(bytes))throw Error('Invalid JPEG payload');
- total+=bytes.length;if(total>75*1024*1024)throw Error('75 MiB asset-pack budget exceeded');
+ total+=bytes.length;if(total>105*1024*1024)throw Error('105 MiB combined asset-pack budget exceeded');
  await mkdir(dirname(path),{recursive:true});await writeFile(path,bytes);
 }
 await mkdir(root,{recursive:true});
@@ -76,24 +76,28 @@ console.log('Verified PBR materials',Object.keys(materialManifest.materials).len
 // Separate optional realism pack; the four approved foreground assets remain mandatory.
 // Only accept known Poly Haven hosts, checksums, safe paths and a bounded total pack.
 const realism={provider:'Poly Haven',license:'CC0',assets:{}};
-for(const id of ['pine_tree_01','fir_tree_01','tree_small_02']){
+const realismStart=total;
+// The original pine/fir/tree models contain millions of triangles. Keep this
+// browser pack restricted to smaller botanical assets; no raw hero tree meshes.
+for(const id of ['shrub_03','shrub_02','shrub_04']){
  const stage=resolve(root,'.stage-'+id),target=resolve(root,id),before=total;
  try{
   const data=await(await request('https://api.polyhaven.com/files/'+id)).json(),file=data.gltf?.['1k']?.gltf;
   if(!file)throw Error('No 1k glTF');
   const entries=[file,...Object.values(file.include||{})];
   const declared=entries.reduce((sum,x)=>sum+(Number(x.size)||0),0);
-  if(declared>18*1024*1024||total+declared>65*1024*1024)throw Error('Optional model byte budget');
+  console.log('Realism candidate',id,'declared bytes',declared,'base pack bytes',realismStart,'optional bytes',total-realismStart);
+  if(declared>12*1024*1024||total-realismStart+declared>24*1024*1024)throw Error('Optional model byte budget');
   await rm(stage,{recursive:true,force:true});await mkdir(stage,{recursive:true});
   await download(file,resolve(stage,'model.gltf'));
   for(const [name,info] of Object.entries(file.include||{}))await download(info,safeFile(stage,name));
-  if(total-before>18*1024*1024)throw Error('Optional model byte budget');
+  if(total-before>12*1024*1024||total-realismStart>24*1024*1024)throw Error('Optional model byte budget');
   const gltf=JSON.parse(await readFile(resolve(stage,'model.gltf'),'utf8'));
   if(gltf.asset?.version!=='2.0')throw Error('Expected glTF 2.0');
   for(const obj of [...(gltf.buffers||[]),...(gltf.images||[])])if(obj.uri&&!obj.uri.startsWith('data:'))await readFile(safeFile(stage,decodeURIComponent(obj.uri)));
   await rm(target,{recursive:true,force:true});await rename(stage,target);
   realism.assets[id]={file:id+'/model.gltf',source:'https://polyhaven.com/a/'+id};
-  console.log('Verified realism tree',id);
+  console.log('Verified realism vegetation',id,'bytes',total-before);
  }catch(error){total=before;await rm(stage,{recursive:true,force:true});console.warn('Realism tree fallback',id,error.message);}
 }
 await writeFile(resolve(root,'realism-manifest.json'),JSON.stringify(realism,null,2)+'\n');
