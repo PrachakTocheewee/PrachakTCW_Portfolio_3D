@@ -37,6 +37,7 @@ try{
    const view=page.locator('#viewport');
    const canvas=await view.locator('canvas').evaluate(c=>({w:c.width,h:c.height}));
    assert.ok(canvas.w>0&&canvas.h>0,'Canvas has zero dimensions');
+   assert.ok(canvas.w*canvas.h<=2800000,'Initial canvas exceeds pixel budget');
    await page.waitForFunction(()=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>0,{},{timeout:120000});
    assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');

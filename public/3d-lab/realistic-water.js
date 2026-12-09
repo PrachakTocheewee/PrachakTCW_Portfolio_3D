@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {withExistingShadows} from './water-render-budget.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
 import {dragonPose,dragonVertex} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
@@ -31,7 +32,12 @@ export function buildCascade(parent,x,z,quality,stone){
  for(let j=0;j<8;j++){const yy=.14+j*.215;const xx=x-1.42+j*.018;const m=new T.Mesh(rockGeo,wetStone);m.position.set(xx,yy,z);m.scale.set(.87,.35,1.20-j*.025);m.rotation.y=.22*Math.sin(j*2.7);m.castShadow=true;m.receiveShadow=true;group.add(m);}
  for(let j=0;j<4;j++){const m=new T.Mesh(rockGeo,wetStone);m.position.set(x+.31+j*.18,-.28,z+(j%2?-.40:.40));m.scale.set(.42,.24,.48);m.receiveShadow=true;group.add(m);}
  const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xcbe5e0,roughness:.26,metalness:0,transparent:true,opacity:.56,side:T.DoubleSide,depthWrite:false});
- waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflowUV=uv;');shader.fragmentShader='varying vec2 flowUV; uniform float flowTime;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV; uniform float flowTime; attribute vec2 cascadeUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+flowUV=uv;
+float u=cascadeUV.x,v=cascadeUV.y,edge=sin(uv.x*3.14159265);
+transformed.x+=.025*sin(u*28.+v*9.-flowTime*3.)*edge;
+transformed.y+=.012*sin(u*34.+v*14.-flowTime*8.)*edge*sin(3.14159265*v);
+transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='varying vec2 flowUV; uniform float flowTime;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float f=sin(flowUV.x*116.0+sin(flowUV.y*14.0-flowTime*8.0)*1.5);
  float detail=sin(flowUV.x*233.0+flowUV.y*19.0-flowTime*16.0);
  float streak=smoothstep(.28,.95,f*.72+detail*.28);
@@ -52,7 +58,8 @@ export function buildCascade(parent,x,z,quality,stone){
   moss.setColorAt(i,new T.Color().setHSL(.23+rnd()*.07,.35+rnd()*.22,.19+rnd()*.13));
  }
  moss.instanceMatrix.needsUpdate=true;moss.instanceColor.needsUpdate=true;moss.receiveShadow=true;group.add(moss);
- const surfaces=[];for(const t of tiers){for(let lane=0;lane<5;lane++){const g=new T.PlaneGeometry(1,1,quality==='Low'?5:9,quality==='High'?24:15),a=g.attributes.position,uv=g.attributes.uv;const mesh=new T.Mesh(g,waterMat);mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push({g,a,uv,t,lane})}}
+ // Build the curved cascade bed once. Small flowing displacements run on the GPU.
+ const surfaces=[];for(const t of tiers){for(let lane=0;lane<5;lane++){const g=new T.PlaneGeometry(1,1,quality==='Low'?5:9,quality==='High'?24:15),a=g.attributes.position,uv=g.attributes.uv,flow=new Float32Array(a.count*2);for(let i=0;i<a.count;i++){const u=(lane+.015+uv.getX(i)*.97)/5,v=1-uv.getY(i);flow[i*2]=u;flow[i*2+1]=v;a.setXYZ(i,t.x+t.run*(.72*v+.28*v*v),t.y-t.drop*(.30*v+.70*v*v),t.z+(u-.5)*t.w*(.90+.10*v));}g.setAttribute('cascadeUV',new T.BufferAttribute(flow,2));a.needsUpdate=true;g.computeVertexNormals();const mesh=new T.Mesh(g,waterMat);mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh)}}
  const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foam=new T.Points(foamGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(45./max(1.,-mv.z),1.5,7.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.88,.96,.93,.65*(1.-smoothstep(.35,1.,r)));}'}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
  const mistCount=Math.ceil(count*.55),mistPositions=new Float32Array(mistCount*3),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);// Soft surface foam islands, advected away from the lowest cascade.
  const foamCanvasSize=64,foamPixels=new Uint8Array(foamCanvasSize*foamCanvasSize*4);
@@ -61,7 +68,7 @@ export function buildCascade(parent,x,z,quality,stone){
  const patchMat=new T.MeshBasicMaterial({map:foamMap,color:0xe1eee7,transparent:true,depthWrite:false,opacity:.48,polygonOffset:true,polygonOffsetFactor:-1});
  const patchGeo=new T.PlaneGeometry(1,1),patchCount=quality==='Low'?12:quality==='High'?48:28,patches=new T.InstancedMesh(patchGeo,patchMat,patchCount),patchSeeds=Array.from({length:patchCount},()=>[rnd(),rnd(),rnd(),rnd()]),dummy=new T.Object3D();patches.frustumCulled=false;patches.renderOrder=8;group.add(patches);
  const rings=[];for(let i=0;i<4;i++){const mat=new T.MeshBasicMaterial({color:0xd6ece8,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false});const m=new T.Mesh(new T.RingGeometry(.94,1,64),mat);m.rotation.x=-Math.PI/2;m.position.set(x+.89,-.045,z+.04);m.renderOrder=6;group.add(m);rings.push(m)}
- function update(t){time.value=t;for(const {g,a,uv,t:stage,lane} of surfaces){for(let i=0;i<a.count;i++){const local=uv.getX(i),u=(lane+.015+local*.97)/5,v=1-uv.getY(i),edge=Math.sin(local*Math.PI);a.setXYZ(i,stage.x+stage.run*(.72*v+.28*v*v)+.025*Math.sin(u*28+v*9-t*3)*edge,stage.y-stage.drop*(.30*v+.70*v*v)+.012*Math.sin(u*34+v*14-t*8)*edge*Math.sin(Math.PI*v),stage.z+(u-.5)*stage.w*(.90+.10*v)+.025*Math.sin(v*9+u*21-t*7)*edge)}a.needsUpdate=true;g.computeVertexNormals()}
+ function update(t){time.value=t;
  foamData.forEach(([u,v,w,q],i)=>{const f=(u+t*(.45+.35*q))%1;const stage=tiers[i%3];const travel=i%3===2?.58:.12;positions[i*3]=stage.x+stage.run+f*travel;positions[i*3+1]=Math.max(-.025,stage.y-stage.drop)+Math.sin(f*Math.PI)*(.06+.22*v);positions[i*3+2]=stage.z+(w-.5)*stage.w*(1+.24*f)});foamGeo.attributes.position.needsUpdate=true;
  mistSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.23+.18*q))%1;mistPositions[i*3]=x+.74+f*(.25+.55*v);mistPositions[i*3+1]=-.015+Math.sin(f*Math.PI*.8)*(.18+.52*q);mistPositions[i*3+2]=z+(w-.5)*(1.1+f*.9)});mistGeo.attributes.position.needsUpdate=true;
  patchSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.16+.12*q))%1;dummy.position.set(x+.77+f*(.55+.35*q),-.043,z+(v-.5)*(.72+f*.55)+.06*Math.sin(t*1.4+i));dummy.rotation.set(-Math.PI/2,0,w*6.283+t*.18);const size=(.06+.15*w)*Math.sin(Math.PI*f);dummy.scale.set(size*(1.2+f),size*.65,1);dummy.updateMatrix();patches.setMatrixAt(i,dummy.matrix)});patches.instanceMatrix.needsUpdate=true;
@@ -179,7 +186,7 @@ export async function buildPondSurface(parent,p,quality){
    if(target&&target!==previous&&(target.texture===surface.material.uniforms.tReflectionMap.value||target.texture===surface.material.uniforms.tRefractionMap.value))targets.add(target);
    return originalSet.call(this,target,...rest);
   };
-  try{return originalRender.call(this,renderer,...args);}
+  try{return withExistingShadows(renderer,()=>originalRender.call(this,renderer,...args));}
   finally{renderer.setRenderTarget=originalSet;}
  };
  // Water2 is opaque in the main pass but samples the submerged scene in its
