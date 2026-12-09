@@ -27,7 +27,7 @@ try{
    if(!target.startsWith(threeRoot+sep)){await route.abort();return}
    try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
   });
-  const page=await context.newPage();page.setDefaultTimeout(30000);
+  const page=await context.newPage();page.setDefaultTimeout(90000); // Software WebGL CI may block on initial shader compilation; do not bypass actual click checks.
   const captures=[];let view,phase='startup',failure=null;const browserErrors=[];console.log('Begin 3D review '+width+'x'+height);
   async function capture(name){
    await view.scrollIntoViewIfNeeded({timeout:120000});
@@ -75,6 +75,7 @@ try{
    assert.equal(await view.getAttribute('data-sky-time'),'2026-12-24T17:00:00.000Z');
    assert.equal(await view.getAttribute('data-sun-visible'),'false');
    assert.equal(await view.getAttribute('data-moon-visible'),String(Number(await view.getAttribute('data-moon-alt'))>=0));
+   console.log('Calendar day/night verified '+width+'x'+height);
    const framesBefore=Number(await view.getAttribute('data-render-frames'));
    await page.waitForTimeout(1500);
    const framesAfter=Number(await view.getAttribute('data-render-frames'));

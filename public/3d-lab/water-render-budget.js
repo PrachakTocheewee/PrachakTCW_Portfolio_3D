@@ -10,3 +10,15 @@ export function withExistingShadows(renderer,callback){
  shadow.autoUpdate=false;shadow.needsUpdate=false;
  try{return callback()}finally{shadow.autoUpdate=auto;shadow.needsUpdate=dirty}
 }
+
+// Shadow maps are reused for static scenes and refreshed at bounded intervals
+// during motion. A scene mutation forces a fresh map on its next visible frame.
+export function createShadowBudget(){
+ let dirty=true,last=-Infinity;
+ return {invalidate(){dirty=true},consume(now,{quality='Medium',playing=false,visible=true}={}){
+  if(!visible||quality==='Low'||!Number.isFinite(now))return false;
+  const interval=quality==='High'?1000/15:1000/8;
+  if(!dirty&&(!playing||now-last<interval))return false;
+  dirty=false;last=now;return true;
+ }};
+}
