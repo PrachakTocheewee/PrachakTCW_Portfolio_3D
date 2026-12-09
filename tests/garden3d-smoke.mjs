@@ -1,11 +1,12 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 
 const base='http://127.0.0.1:4175';
 const threeRoot=resolve('node_modules/three');
+const reviewDir=resolve('artifacts/garden3d');await mkdir(reviewDir,{recursive:true});
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4175','--strictPort'],{stdio:'inherit'});
 let browser;
 try{
@@ -27,6 +28,18 @@ try{
    try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
   });
   const page=await context.newPage();page.setDefaultTimeout(30000);
+  const captures=[];let view;
+  async function capture(name){
+   await view.scrollIntoViewIfNeeded({timeout:120000});
+   await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.inView==='true',{},{timeout:120000});
+   // Wait for a fresh frame after changing an event or camera, then save real browser output.
+   const before=Number(await view.getAttribute('data-render-frames'));
+   await page.waitForFunction(n=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>n||document.querySelector('#viewport')?.dataset.inView==='true',before,{timeout:120000});
+   const stats=JSON.parse(await view.getAttribute('data-render-stats')||'{}');
+   assert.ok(stats.calls>0&&stats.geometries>0&&stats.width>0&&stats.height>0,'Missing render counters');
+   await view.screenshot({path:resolve(reviewDir,width+'x'+height+'-'+name+'.png'),timeout:120000,animations:'disabled'});
+   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),stats});
+  }
   const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error')console.error('Browser console:',m.text())});page.on('crash',()=>console.error('3D browser page crashed '+width+'x'+height));
   try{
    await page.goto(base,{waitUntil:'domcontentloaded'});
@@ -37,7 +50,7 @@ try{
    await page.locator('#viewport canvas').waitFor({state:'visible',timeout:120000});
    await page.locator('#viewport').scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.skyTime,{},{timeout:120000});
-   const view=page.locator('#viewport');
+   view=page.locator('#viewport');
    const canvas=await view.locator('canvas').evaluate(c=>({w:c.width,h:c.height}));
    assert.ok(canvas.w>0&&canvas.h>0,'Canvas has zero dimensions');
    assert.ok(canvas.w*canvas.h<=2800000,'Initial canvas exceeds pixel budget');
@@ -94,6 +107,13 @@ try{
    assert.ok(horizontal<=2,'Horizontal overflow '+horizontal);
    for(const season of ['spring','summer','rain','autumn','winter']){await page.locator('#garden-season').selectOption(season);assert.equal(await view.getAttribute('data-season'),season);}
    await page.locator('#garden-season').selectOption('auto');
+   await page.locator('#clock-date').fill('2026-12-25');await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
+   await capture('day-garden');
+   await page.locator('#event-kind').selectOption('solar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'solar');await capture('solar-halo');await page.locator('#event-stop').click();
+   await page.locator('#clock-time').fill('00:00');await page.locator('#clock-preview').click();
+   await capture('night-garden');
+   await page.locator('#event-kind').selectOption('lunar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lunar');await capture('lunar-eclipse');await page.locator('#event-stop').click();
+   await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
    await page.locator('#event-kind').selectOption('lotus');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lotus');await page.locator('#event-stop').click();assert.equal(await view.getAttribute('data-event'),'idle');
    await page.locator('#event-kind').selectOption('finaleday');await page.locator('#finale-minute').selectOption('20');await page.locator('#event-preview').click();assert.ok((await page.locator('#finale-chapter').innerText()).includes('20-minute finale'));await page.locator('#event-stop').click();assert.equal(await page.locator('#finale-detail').isVisible(),false);
    await page.locator('#dragon-preview').click();
@@ -112,8 +132,13 @@ try{
    await page.locator('#quality').selectOption('High');
    await view.scrollIntoViewIfNeeded();
    if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});assert.equal(await view.getAttribute('data-models'),'4/4');}
+   await capture('high-quality');
    assert.deepEqual(errors,[]);
    console.log('PASS 3D Chromium '+width+'x'+height);
-  }finally{await context.close()}
+  }catch(error){
+   try{await page.screenshot({path:resolve(reviewDir,width+'x'+height+'-failure.png'),timeout:15000});}catch{}
+   throw error;
+  }finally{await writeFile(resolve(reviewDir,width+'x'+height+'-render-stats.json'),JSON.stringify({captures,errors},null,2));await context.close()}
+  /* finished review context */
  }
 }finally{await browser?.close();server.kill()}

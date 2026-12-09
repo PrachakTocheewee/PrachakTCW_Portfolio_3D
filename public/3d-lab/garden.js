@@ -199,6 +199,8 @@ renderer.setAnimationLoop(now=>{
  if(!skyExplorer.active){for(const {o} of crowns)o.userData.updateLOD?.(camera);}
  if(skyExplorer.active)skyExplorer.render(lighting?.sky||skyMesh,gardenEvents.skyGroup);else renderer.render(scene,camera);frames++;renderedFrames++;
  view.dataset.renderFrames=String(renderedFrames);
+ // Renderer counters describe the completed frame; object counts are not VRAM bytes.
+ if(renderedFrames===1||!playing||now-measureStart>=2000){const info=renderer.info;view.dataset.renderStats=JSON.stringify({calls:info.render.calls,triangles:info.render.triangles,points:info.render.points,geometries:info.memory.geometries,textures:info.memory.textures,pixelRatio:renderer.getPixelRatio(),width:renderer.domElement.width,height:renderer.domElement.height});}
  const detail=(view.dataset.pbr?' · PBR '+view.dataset.pbr:'')+(view.dataset.hdri==='on'&&!night?' · HDRI':'')+' · Models '+view.dataset.models;
  if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;}
  else if(now-measureStart>=2000){status.textContent=configs[style].name+' · '+quality+' · '+Math.round(frames*1000/(now-measureStart))+' FPS'+detail;measureStart=now;frames=0;}

@@ -44,6 +44,14 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Verify live WebGL garden, calendar and local models
         run: node tests/garden3d-smoke.mjs
+      - name: Preserve 3D review screenshots and render counters
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: garden3d-review-${{ github.sha }}
+          path: artifacts/garden3d/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run existing portfolio responsive regression
         if: ${{ !cancelled() }}
         run: node tests/responsive-smoke.mjs
