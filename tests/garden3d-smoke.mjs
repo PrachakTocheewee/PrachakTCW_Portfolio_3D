@@ -61,7 +61,7 @@ try{
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
    assert.ok(await page.locator('#replay-20').isDisabled());assert.ok(await page.locator('#replay-40').isDisabled());assert.ok(await page.locator('#replay-60').isDisabled());
    assert.equal(await view.getAttribute('data-koi-count'),'8');
-   assert.ok(Number(await view.getAttribute('data-foliage-batches'))>=3);assert.ok(Number(await view.getAttribute('data-meadow-blades'))>1000);assert.ok(Number(await view.getAttribute('data-edge-grass'))>100);assert.equal(await view.getAttribute('data-terrain'),'sculpted');assert.ok(Number(await view.getAttribute('data-terrain-triangles'))>10000);assert.ok(Number(await view.getAttribute('data-leaf-transmission-batches'))>=4);
+   assert.ok(Number(await view.getAttribute('data-foliage-batches'))>=3);assert.ok(Number(await view.getAttribute('data-meadow-blades'))>1000);assert.ok(Number(await view.getAttribute('data-edge-grass'))>100);assert.equal(await view.getAttribute('data-terrain'),'sculpted');assert.ok(Number(await view.getAttribute('data-terrain-triangles'))>10000);assert.ok(Number(await view.getAttribute('data-leaf-transmission-batches'))>=4);assert.equal(await view.getAttribute('data-curved-feature-trees'),'4');
    assert.equal(await page.locator('#quality').inputValue(),'Medium');
    phase='calendar';await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');

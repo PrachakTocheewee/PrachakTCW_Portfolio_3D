@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {terrainVertex} from './garden-surface-profile.js';
 import {landscapeTint} from './landscape-height.js';
+import {stoneMaterial} from './natural.js';
 // The annulus is a single continuous terrain, not an elevated flat platform.
 // More radial samples near the pond preserve detailed banks and walking paths.
 export function buildGardenSurface(parent,p,quality,material){
@@ -25,6 +26,6 @@ export function buildGardenSurface(parent,p,quality,material){
  }
  for(let i=0;i<sectors;i++){const j=i*2;wallIndex.push(j,j+1,j+2,j+1,j+3,j+2);}
  const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wall,3));wg.setAttribute('uv',new T.Float32BufferAttribute(wallUV,2));wg.computeVertexNormals();wg.setIndex(wallIndex);wg.computeVertexNormals();
- const wm=material.clone();wm.vertexColors=false;wm.side=T.DoubleSide;wm.color.multiplyScalar(.65);const bank=new T.Mesh(wg,wm);bank.name='Submerged pond bank';bank.receiveShadow=true;parent.add(bank);
+ const wm=stoneMaterial();wm.vertexColors=false;wm.side=T.DoubleSide;const bank=new T.Mesh(wg,wm);bank.name='Submerged pond bank';bank.receiveShadow=true;parent.add(bank);
  return {triangles:indices.length/3,ground,bank};
 }
