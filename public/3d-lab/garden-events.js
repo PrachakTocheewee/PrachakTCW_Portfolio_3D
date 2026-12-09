@@ -22,16 +22,16 @@ export function createGardenEvents(scene){
  function update(event,pond,paused=false){
   group.visible=false;skyGroup.visible=false;lotus.visible=false;lights.visible=false;
   if(!event)return;
-  const u=Math.min(1,Math.max(0,paused&&event.preview?Math.max(.35,event.age/event.duration):event.age/event.duration));
+  const u=Math.min(1,Math.max(0,paused&&event.preview?Math.max(event.kind.startsWith('finale')?.12:.35,event.age/event.duration):event.age/event.duration));
   const fade=Math.sin(Math.PI*Math.max(.03,Math.min(.97,u))),kind=event.kind,finale=finaleState({...event,age:u*event.duration});
   head.visible=comet.visible=false;lights.visible=false;
   if(kind==='lotus'){group.visible=true;lotus.visible=true;lotus.position.set(pond[0]+pond[2]*.48,-.035,pond[1]+pond[3]*.36);lotus.scale.setScalar(.8+fade*.55);for(const {pivot,m,ring} of petals){m.rotation.x=-.1-(1-Math.min(1,u*3))*(1.2-ring*.15);pivot.position.y=ring*.06}return}
   if(kind==='comet'||kind==='meteors'){
    skyGroup.visible=true;head.visible=comet.visible=true;const x=-19+38*u,y=15-4*u,z=-23;head.position.set(x,y,z);
-   for(let i=0;i<36;i++){const f=(i%12)/11,branch=kind==='meteors'?Math.floor(i/12):0;tailPos[i*3]=x-f*(kind==='meteors'?3:7)-branch*6;tailPos[i*3+1]=y+f*.75+branch*2;tailPos[i*3+2]=z+Math.sin(f*3)*.12;}head.visible=kind==='comet';tail.attributes.position.needsUpdate=true;tailMat.opacity=fade;return;
+   for(let i=0;i<36;i++){const f=kind==='meteors'?(i%12)/11:i/35,branch=kind==='meteors'?Math.floor(i/12):0;tailPos[i*3]=x-f*(kind==='meteors'?3:7)-branch*6;tailPos[i*3+1]=y+f*.75+branch*2;tailPos[i*3+2]=z+Math.sin(f*3)*.12;}head.visible=kind==='comet';tail.attributes.position.needsUpdate=true;tailMat.opacity=fade;return;
   }
   const celestial=['aurora','stars','moonbeam','rainbow'].includes(kind)||kind==='finalenight';
-  const owner=celestial?skyGroup:group;owner.add(lights);owner.visible=true;lights.visible=true;
+  const owner=celestial?skyGroup:group;if(lights.parent!==owner)owner.add(lights);owner.visible=true;lights.visible=true;
   const count=quality==='Low'?20:quality==='High'?(finale?120:100):55;
   mat.size=kind==='petals'?.12:kind==='aurora'?.32:kind==='rainbow'?.22:kind==='birds'?.12:finale?.15:.095;
   geo.setDrawRange(0,count);

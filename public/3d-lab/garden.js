@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createActivityClock,initialGardenQuality} from './garden-activity.js';
 import {finaleState} from './finale-state.js';
 import {applySeasonFoliage} from './season-foliage.js';
 import {renderPixelRatio,withExistingShadows} from './water-render-budget.js';
@@ -31,7 +32,9 @@ sakura:{name:'A · Sakura sanctuary',ground:0x849958,leaf:0xe8a6b9,leaf2:0xf7d1d
 meadow:{name:'B · Wildflower valley',ground:0x829f50,leaf:0x729943,leaf2:0xa4b968,water:0x4f9292,flowers:0xf4dc7b,pond:[3,-1,5.3,3.5],bridge:false,trees:6},
 moon:{name:'C · Maple sanctuary',ground:0x6e845a,leaf:0xb64d35,leaf2:0xd9a543,water:0x397e9d,flowers:0xc6bae7,pond:[0,-.5,7.1,4.8],bridge:true,trees:10}
 };
-let style='paradise',night=false,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,quality=matchMedia('(max-width: 900px)').matches?'Medium':'High',world,water,fish=[],crowns=[],drops=[],lanterns=[],elapsed=0,seed=82;
+let style='paradise',night=false,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,quality=initialGardenQuality(null),world,water,fish=[],crowns=[],drops=[],lanterns=[],elapsed=0,seed=82;
+try{quality=initialGardenQuality(localStorage.getItem('garden3d-quality'))}catch{}
+let canvasVisible=true;const activeClock=createActivityClock();
 function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 const V=(x,y,z)=>new T.Vector3(x,y,z),mat=(c,r=.8)=>new T.MeshStandardMaterial({color:c,roughness:r});
 const renderBudget=createRenderBudget();const invalidate=()=>renderBudget.invalidate();
@@ -144,7 +147,7 @@ function tickGardenClock(){
  setGardenNight(state.night);
  const nextSeason=seasonFor(date,seasonMode);if(nextSeason!==activeSeason||view.dataset.season!==nextSeason){activeSeason=nextSeason;view.dataset.season=nextSeason;seasonParticles.setSeason(nextSeason);view.dataset.foliageBatches=String(applySeasonFoliage(world,nextSeason));invalidate();}
  $('season-display').textContent=seasonOptions[nextSeason].label+' · '+seasonOptions[nextSeason].description;
- audio.setEnvironment(activeSeason,night,playing);const special=specialDate(date);const liveSpecial=clockMode==='auto'&&lightOverride===null;if(special&&liveSpecial)journal.discover(special);const msg=special?(special==='birthday'?'Happy birthday · Garden of wishes':'Happy garden anniversary')+(liveSpecial?'':' · Calendar preview'):'';if($('special-date').textContent!==msg)$('special-date').textContent=msg;
+ audio.setEnvironment(activeSeason,night,playing&&canvasVisible);const special=specialDate(date);const liveSpecial=clockMode==='auto'&&lightOverride===null;if(special&&liveSpecial)journal.discover(special);const msg=special?(special==='birthday'?'Happy birthday · Garden of wishes':'Happy garden anniversary')+(liveSpecial?'':' · Calendar preview'):'';if($('special-date').textContent!==msg)$('special-date').textContent=msg;
  const solar=direction(state.solar),lunar=direction(state.lunar);
  skyUniforms.sunDir.value.set(...solar);skyUniforms.moonDir.value.set(...lunar);
  skyUniforms.sunVisible.value=Number(state.sunVisible);skyUniforms.moonVisible.value=Number(state.moonVisible);
@@ -163,11 +166,11 @@ for(const id of ['day','night'])$(id).onclick=()=>{lightOverride=id==='night';se
 const clockTimer=setInterval(tickGardenClock,1000);
 window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(clockTimer)});
 
-$('motion').textContent=playing?'Pause':'Play';$('motion').onclick=()=>{playing=!playing;invalidate();wildlife?.setPaused?.(!playing);$('motion').textContent=playing?'Pause':'Play';audio.setEnvironment(activeSeason,night,playing);syncDragonControl()};
-$('reset').onclick=reset;$('camera-view').onchange=e=>{cameraView(e.target.value);journal.discover(e.target.value)};$('quality').value=quality;$('quality').onchange=e=>{quality=e.target.value;resize();if(style==='paradise')build()};
+$('motion').textContent=playing?'Pause':'Play';$('motion').onclick=()=>{playing=!playing;invalidate();wildlife?.setPaused?.(!playing);$('motion').textContent=playing?'Pause':'Play';audio.setEnvironment(activeSeason,night,playing&&canvasVisible);activeClock.reset();syncDragonControl()};
+$('reset').onclick=reset;$('camera-view').onchange=e=>{cameraView(e.target.value);journal.discover(e.target.value)};$('quality').value=quality;$('quality').onchange=e=>{quality=e.target.value;try{localStorage.setItem('garden3d-quality',quality)}catch{}resize();if(style==='paradise')build()};
 function syncDragonControl(){const button=$('dragon-preview');if(!button)return;const state=koiSchool?.dragonState?.();button.disabled=!koiSchool?.triggerDragon;button.textContent=state?.active?'Cancel dragon preview':'Preview koi → dragon';view.dataset.dragon=state?.active?state.name:'idle';view.dataset.dragonStage=state?.stage||'idle';$('dragon-note').textContent=state?.active?(state.name+' · '+(playing?state.stage:'Paused — press Play to continue')):koiSchool?.triggerDragon?'Procedural dragon preview · eight koi variants':'Available in F+B garden';}
 $('dragon-preview').onclick=()=>{if(!koiSchool)return;if(koiSchool.dragonState().active)koiSchool.cancelDragon(elapsed);else{koiSchool.triggerDragon(elapsed);cameraView('pond');$('camera-view').value='pond';}syncDragonControl();invalidate();};
-function updateEvents(dt=0){const state=eventSchedule.tick(dt,{playing,visible:!document.hidden,night});const e=state.active;journal.event(e);const finale=finaleState(e);$('finale-detail').hidden=!finale;if(finale){const title=finale.title+' · '+finale.text;if($('finale-chapter').textContent!==title)$('finale-chapter').textContent=title;$('finale-progress').value=finale.fraction;$('finale-time').textContent=Math.floor(e.age)+' / '+e.duration+' seconds'+(e.preview?' · compressed preview':'');}gardenEvents.update(e,configs[style].pond,!playing);view.dataset.event=e?.kind||'idle';const label=e?(eventNames[e.kind]+(e.preview?' · Preview':' · Minute '+e.minute)):'No active event';if($('event-status').textContent!==label)$('event-status').textContent=label;const clock=Math.floor(state.elapsed/60)+'m '+Math.floor(state.elapsed%60)+'s';if($('event-clock').textContent!==clock)$('event-clock').textContent=clock;$('event-stop').disabled=!e;}
+function updateEvents(dt=0){const state=eventSchedule.tick(dt,{playing,visible:!document.hidden&&canvasVisible,night});const e=state.active;journal.event(e);const finale=finaleState(e);$('finale-detail').hidden=!finale;if(finale){const title=finale.title+' · '+finale.text;if($('finale-chapter').textContent!==title)$('finale-chapter').textContent=title;$('finale-progress').value=finale.fraction;$('finale-time').textContent=Math.floor(e.age)+' / '+e.duration+' seconds'+(e.preview?' · compressed preview':'');}gardenEvents.update(e,configs[style].pond,!playing);view.dataset.event=e?.kind||'idle';const label=e?(eventNames[e.kind]+(e.preview?' · Preview':' · Minute '+e.minute)):'No active event';if($('event-status').textContent!==label)$('event-status').textContent=label;const clock=Math.floor(state.elapsed/60)+'m '+Math.floor(state.elapsed%60)+'s';if($('event-clock').textContent!==clock)$('event-clock').textContent=clock;$('event-stop').disabled=!e;}
 $('event-preview').onclick=()=>{eventSchedule.show($('event-kind').value,Number($('finale-minute').value));updateEvents();invalidate()};
 $('event-stop').onclick=()=>{eventSchedule.stop();updateEvents();invalidate()};
 // A click/tap on a visible lantern (not a drag) unlocks a garden secret.
@@ -177,11 +180,15 @@ renderer.domElement.addEventListener('pointercancel',()=>{secretDown=null});
 renderer.domElement.addEventListener('pointerup',e=>{const d=secretDown;secretDown=null;if(!d||d.id!==e.pointerId||Math.hypot(d.x-e.clientX,d.y-e.clientY)>7||skyExplorer.active||!world)return;const box=renderer.domElement.getBoundingClientRect();if(!box.width||!box.height)return;secretPointer.set((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2);secretRay.setFromCamera(secretPointer,camera);const hit=secretRay.intersectObjects(world.children,true).find(x=>x.object.isMesh&&x.object.visible);if(!hit)return;let o=hit.object;while(o){if(lanterns.some(l=>l.group===o)){if(journal.discover('lantern')){$('special-date').textContent='A little light for your journey';invalidate();}break}o=o.parent}});
 $('save').onclick=()=>{try{localStorage.setItem('garden3d-review-choice',style);$('saved').textContent='Saved: '+configs[style].name+' (local only)'}catch{$('saved').textContent='Storage unavailable; note your choice manually.'}};
 function updateMotion(){seasonParticles.update(elapsed,night);pondSurface?.update(elapsed,night);koiSchool?.update(elapsed);if(view.dataset.dragon!==(koiSchool?.dragonState?.().name||'idle')||view.dataset.dragonStage!==(koiSchool?.dragonState?.().stage||'idle'))syncDragonControl();lighting?.update(elapsed);wildlife?.update(elapsed,night);caustic.time.value=elapsed;crowns.forEach(({o,phase})=>{o.rotation.z=Math.sin(elapsed*.7+phase)*.025;o.rotation.x=Math.cos(elapsed*.55+phase)*.018});fish.forEach(({g,tail,fins,p,phase,i})=>{const a=elapsed*(.25+i*.014)+phase,rx=p[2]*(.46+i*.035),rz=p[3]*(.49+i*.025);g.position.set(p[0]+Math.cos(a)*rx,-.21+Math.sin(elapsed*.8+phase)*.026,p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);tail.rotation.y=Math.sin(elapsed*6+phase)*.42;g.rotation.z=Math.sin(elapsed*3+phase)*.025;fins.forEach(({f,sign})=>{f.rotation.y=sign*(.18+Math.sin(elapsed*4.2+phase)*.23)})});drops.forEach(({o,phase,x,z})=>{const f=(elapsed*.9+phase)%1;o.position.set(x+f*.3,2*(1-f)+.04,z)});if(naturalUpdate)naturalUpdate(elapsed);if(fallUpdate)fallUpdate(elapsed);if(water!==realisticWater&&!pondSurface){const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*2+elapsed*2)*Math.cos(a.getY(i)*2-elapsed)*.019);a.needsUpdate=true;water.geometry.computeVertexNormals()}}
-build();resize();tickGardenClock();updateEvents();let last=performance.now(),measureStart=last,frames=0,renderedFrames=0,wasHidden=false,contextLost=false;
+build();resize();tickGardenClock();updateEvents();let measureStart=performance.now(),frames=0,renderedFrames=0,wasHidden=false,contextLost=false;
+const viewportObserver=new IntersectionObserver(entries=>{const entry=entries.at(-1);if(!entry)return;const visible=entry.isIntersecting&&entry.intersectionRatio>0;if(canvasVisible!==visible){canvasVisible=visible;activeClock.reset();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);if(canvasVisible)invalidate();}view.dataset.inView=String(canvasVisible);},{threshold:0});viewportObserver.observe(view);
+function visibilityChanged(){activeClock.reset();invalidate();}
+document.addEventListener('visibilitychange',visibilityChanged);
 renderer.setAnimationLoop(now=>{
- const wallDt=Math.max(0,(now-last)/1000),dt=Math.min(.05,wallDt);last=now;
- if(document.hidden||contextLost){measureStart=now;frames=0;wasHidden=true;return;}
- const activeDt=wasHidden?0:wallDt;if(wasHidden){wasHidden=false;invalidate();}
+ const visible=!document.hidden&&!contextLost&&canvasVisible;
+ const activeDt=activeClock.sample(now,visible,playing),dt=Math.min(.1,activeDt);
+ if(!visible){measureStart=now;frames=0;wasHidden=true;return;}
+ if(wasHidden){wasHidden=false;invalidate();}
  if(playing)updateEvents(activeDt);
  if(skyExplorer.active&&view.dataset.skyExplorer==='on')journal.discover('sky');
  if(!skyExplorer.active)controls.update();
@@ -194,5 +201,5 @@ renderer.setAnimationLoop(now=>{
  if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;}
  else if(now-measureStart>=2000){status.textContent=configs[style].name+' · '+quality+' · '+Math.round(frames*1000/(now-measureStart))+' FPS'+detail;measureStart=now;frames=0;}
 });
-window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;status.textContent='Graphics context lost. Reload this review page if the scene does not recover.'});renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;invalidate();status.textContent=configs[style].name+' · live WebGL'});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);viewportObserver.disconnect();document.removeEventListener('visibilitychange',visibilityChanged);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;activeClock.reset();audio.setEnvironment(activeSeason,night,false);status.textContent='Graphics context lost. Reload this review page if the scene does not recover.'});renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;activeClock.reset();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);invalidate();status.textContent=configs[style].name+' · live WebGL'});

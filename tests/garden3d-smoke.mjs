@@ -33,6 +33,7 @@ try{
    await page.getByRole('link',{name:'Explore 3D Garden ↗',exact:true}).click();
    await page.waitForURL('**/3d-lab/');
    await page.locator('#viewport canvas').waitFor({state:'visible',timeout:120000});
+   await page.locator('#viewport').scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.skyTime,{},{timeout:120000});
    const view=page.locator('#viewport');
    const canvas=await view.locator('canvas').evaluate(c=>({w:c.width,h:c.height}));
@@ -43,6 +44,7 @@ try{
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
    assert.equal(await view.getAttribute('data-koi-count'),'8');
    assert.ok(Number(await view.getAttribute('data-foliage-batches'))>=3);
+   assert.equal(await page.locator('#quality').inputValue(),'Medium');
    await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');
    await page.locator('#clock-preview').click();
@@ -102,6 +104,11 @@ try{
    assert.equal(await view.getAttribute('data-models'),'fallback');
    await page.locator('#quality').selectOption('Medium');
    if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});const restored=await view.getAttribute('data-models');console.log('Medium restored model types: '+restored);assert.equal(restored,'4/4');}
+   await view.scrollIntoViewIfNeeded();
+   await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.inView==='true');
+   await page.locator('#quality').selectOption('High');
+   await view.scrollIntoViewIfNeeded();
+   if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});assert.equal(await view.getAttribute('data-models'),'4/4');}
    assert.deepEqual(errors,[]);
    console.log('PASS 3D Chromium '+width+'x'+height);
   }finally{await context.close()}
