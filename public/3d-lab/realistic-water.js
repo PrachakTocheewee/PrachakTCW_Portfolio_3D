@@ -77,7 +77,7 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
  update(0);return {group,update,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose()}};
 }
 
-/** Six original procedural koi; replaces (not supplements) the integration's legacy fish.
+/** Eight original procedural koi; replaces (not supplements) the integration's legacy fish.
  * Coordinates match garden.js pond: surface -.055, floor -.63. update accepts elapsed seconds.
  * Caller may dispose via world traversal OR call dispose(), not both.
  */
