@@ -81,7 +81,7 @@ export function applyCaustics(material,uniforms){
  gardenCausticWorld=(modelMatrix*causticPosition).xyz;`);
  shader.fragmentShader='varying vec3 gardenCausticWorld; uniform float gardenCausticTime; uniform float gardenCausticStrength;\n'+shader.fragmentShader;
  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
- vec2 cp=gardenCausticWorld.xz*2.3;
+ vec2 cp=gardenCausticWorld.xz*3.2;
  float ct=gardenCausticTime*.55;
  vec2 warp=vec2(sin(cp.y*1.7+ct),cos(cp.x*1.8-ct*.83))*.45;
  vec2 cw=cp+warp;

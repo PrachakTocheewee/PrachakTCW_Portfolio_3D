@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {withExistingShadows} from './water-render-budget.js';
 import {encodeWaterNormal,tuneWaterFragment} from './water-normal.js';
+import {weatheredStoneGeometry} from './weathered-stones.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
 import {dragonPose,dragonVertex,dragonFlight,koiSwimSway,koiTailYaw,chooseDragonIndex} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
@@ -11,27 +12,27 @@ export function buildCascade(parent,x,z,quality,stone){
  const group=new T.Group();group.name='Tiered natural cascade';parent.add(group);
  const count=quality==='Low'?95:quality==='High'?420:220;
  let seed=7301;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
- const rockGeo=new T.IcosahedronGeometry(1,2);
+ const rockGeo=weatheredStoneGeometry(3,2);
  const rock=(px,py,pz,sx,sy,sz)=>{const m=new T.Mesh(rockGeo,stone);m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.rotation.y=rnd()*6.28;m.castShadow=true;m.receiveShadow=true;group.add(m)};
  const tiers=[{x:x-1.10,y:1.86,z:z-.08,w:2.05,drop:.57,run:.62},{x:x-.48,y:1.29,z:z,w:1.85,drop:.56,run:.58},{x:x+.10,y:.73,z:z+.03,w:1.65,drop:.78,run:.64}];
  // Spillway shelves follow the same longitudinal profile as the water ribbons.
  const shelfMat=stone.clone();shelfMat.roughness=.48;shelfMat.side=T.DoubleSide;shelfMat.color.multiplyScalar(.78);
  for(const t of tiers){
   // Continuous curved bed follows the ribbon profile, with a small clearance.
-  const vertices=[],indices=[],rows=16,cols=12;
+  const vertices=[],indices=[],uv=[],rows=16,cols=12;
   for(let j=0;j<=rows;j++){const v=j/rows;
    for(let k=0;k<=cols;k++){const u=k/cols;
-    vertices.push(t.x+t.run*(.72*v+.28*v*v),t.y-t.drop*(.30*v+.70*v*v)-.035-.012*Math.sin(u*19+v*11),t.z+(u-.5)*t.w*(.90+.10*v));
+    vertices.push(t.x+t.run*(.72*v+.28*v*v),t.y-t.drop*(.30*v+.70*v*v)-.035-.012*Math.sin(u*19+v*11),t.z+(u-.5)*t.w*(.90+.10*v));uv.push(u,v);
    }
   }
   for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){const a=j*(cols+1)+k,b=a+cols+1;indices.push(a,a+1,b,a+1,b+1,b);}
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
   const shelf=new T.Mesh(geo,shelfMat);shelf.receiveShadow=true;shelf.castShadow=true;group.add(shelf);
  }
  for(const t of tiers){rock(t.x-.22,t.y-.35,t.z,.66,.46,t.w*.5);rock(t.x+.30,t.y-t.drop-.26,t.z,.54,.35,t.w*.47);for(const side of [-1,1])rock(t.x-.11,t.y-.22,t.z+side*t.w*.57,.55+rnd()*.18,.4+rnd()*.18,.38+rnd()*.22)}
  // Continuous stone embankment behind each spillway; submerged toe connects to pond bed.
  const wetStone=stone.clone();wetStone.color.multiplyScalar(.68);wetStone.roughness=.42;
- for(let j=0;j<8;j++){const yy=.14+j*.215;const xx=x-1.42+j*.018;const m=new T.Mesh(rockGeo,wetStone);m.position.set(xx,yy,z);m.scale.set(.87,.35,1.20-j*.025);m.rotation.y=.22*Math.sin(j*2.7);m.castShadow=true;m.receiveShadow=true;group.add(m);}
+ for(let j=0;j<8;j++){const yy=.14+j*.215;const xx=x-1.42+j*.018;const m=new T.Mesh(rockGeo,wetStone);m.position.set(xx+.16*Math.sin(j*2.39996),yy,z+.16*Math.cos(j*2.39996));m.scale.set(.82+.13*Math.sin(j*1.8),.34+.08*Math.cos(j*2.4),1.20-j*.025+.11*Math.sin(j*3.1));m.rotation.set(.10*Math.sin(j*2.1),.28*Math.sin(j*2.7),.09*Math.cos(j*1.9));m.castShadow=true;m.receiveShadow=true;group.add(m);}
  for(let j=0;j<4;j++){const m=new T.Mesh(rockGeo,wetStone);m.position.set(x+.31+j*.18,-.28,z+(j%2?-.40:.40));m.scale.set(.42,.24,.48);m.receiveShadow=true;group.add(m);}
  const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xcbe5e0,roughness:.26,metalness:0,transparent:true,opacity:.56,side:T.DoubleSide,depthWrite:false});
  waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV; uniform float flowTime; attribute vec2 cascadeUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -241,6 +242,6 @@ export async function buildPondSurface(parent,p,quality){
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.79,.91,1.0,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
- function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.009:.045;surface.material.uniforms.color.value.set(night?0xc5d6df:0xe7f2e9);}
+ function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xc5d6df:0xe7f2e9);}
  return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }
