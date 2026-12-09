@@ -27,11 +27,13 @@ try{
    try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
   });
   const page=await context.newPage();page.setDefaultTimeout(30000);
-  const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});
+  const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error')console.error('Browser console:',m.text())});page.on('crash',()=>console.error('3D browser page crashed '+width+'x'+height));
   try{
    await page.goto(base,{waitUntil:'domcontentloaded'});
    await page.getByRole('link',{name:'Explore 3D Garden ↗',exact:true}).click();
    await page.waitForURL('**/3d-lab/');
+   await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.engineError||document.querySelector('#viewport canvas'),{},{timeout:120000});
+   assert.equal(await page.locator('#viewport').getAttribute('data-engine-error'),null,'3D engine failed during module import: '+await page.locator('#status').innerText());
    await page.locator('#viewport canvas').waitFor({state:'visible',timeout:120000});
    await page.locator('#viewport').scrollIntoViewIfNeeded();
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.skyTime,{},{timeout:120000});

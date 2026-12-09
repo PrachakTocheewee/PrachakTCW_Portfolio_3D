@@ -41,8 +41,8 @@ export function createGardenEvents(scene){
    skyGroup.visible=true;head.visible=comet.visible=true;const x=-19+38*u,y=15-4*u,z=-23;head.position.set(x,y,z);
    for(let i=0;i<36;i++){const f=kind==='meteors'?(i%12)/11:i/35,branch=kind==='meteors'?Math.floor(i/12):0;tailPos[i*3]=x-f*(kind==='meteors'?3:7)-branch*6;tailPos[i*3+1]=y+f*.75+branch*2;tailPos[i*3+2]=z+Math.sin(f*3)*.12;}head.visible=kind==='comet';tail.attributes.position.needsUpdate=true;tailMat.opacity=fade;return;
   }
-  const celestial=['aurora','stars','moonbeam','rainbow'].includes(kind)||kind==='finalenight';
-  const owner=celestial?skyGroup:group;if(lights.parent!==owner)owner.add(lights);owner.visible=true;lights.visible=true;
+  const isCelestialEffect=['aurora','stars','moonbeam','rainbow'].includes(kind)||kind==='finalenight';
+  const owner=isCelestialEffect?skyGroup:group;if(lights.parent!==owner)owner.add(lights);owner.visible=true;lights.visible=true;
   const count=quality==='Low'?20:quality==='High'?(finale?120:100):55;
   mat.size=kind==='petals'?.12:kind==='aurora'?.32:kind==='rainbow'?.22:kind==='birds'?.12:finale?.15:.095;
   geo.setDrawRange(0,count);
