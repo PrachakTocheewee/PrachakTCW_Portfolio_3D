@@ -126,8 +126,8 @@ try{
    await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'idle');
    assert.equal(await view.getAttribute('data-dragon-stage'),'idle');
-   assert.equal(await page.locator('#dragon-variant option').count(),9);
-   await page.locator('#dragon-variant').selectOption('7');await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),'Shusui');assert.ok(await page.locator('#dragon-variant').isDisabled());await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),'idle');await page.locator('#dragon-variant').selectOption('auto');
+   assert.equal(await page.locator('#dragon-variant option').count(),9);assert.ok(await page.locator('#rare-dragon').isChecked());
+   for(const [index,name] of ['Kohaku','Sanke','Showa','Asagi','Butterfly Koi','Platinum','Yamabuki Ogon','Shusui'].entries()){await page.locator('#dragon-variant').selectOption(String(index));await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),name);assert.ok(await page.locator('#dragon-variant').isDisabled());await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),'idle');}await page.locator('#dragon-variant').selectOption('auto');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-3d-journal-v1')||'[]').some(x=>x.id.startsWith('dragon:'))),false);
    await page.locator('#quality').selectOption('Low');
    assert.equal(await view.getAttribute('data-models'),'fallback');
    await page.locator('#quality').selectOption('Medium');

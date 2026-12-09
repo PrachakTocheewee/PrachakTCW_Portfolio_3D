@@ -7,7 +7,8 @@ export function createEventSchedule(){
  const milestones=new Set([20,40,60]);
  function tick(dt,{playing=true,visible=true,night=false}={}){
   const delta=playing&&visible&&Number.isFinite(dt)?Math.max(0,dt):0;
-  elapsed+=delta;
+  // Manual previews and replays consume their own time, not the live clock.
+  if(!preview)elapsed+=delta;
   while(regular<=60&&elapsed>=regular*60){
    const minute=regular;regular+=2;
    const kinds=night?regularNight:regularDay;
