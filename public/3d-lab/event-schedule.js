@@ -5,10 +5,11 @@ export const names={sunbeams:'Dancing Sunbeams',petals:'Petal Breeze',golden:'Go
 export function createEventSchedule(){
  let elapsed=0,regular=2,special=new Set(),active=null,preview=null,queue=[];
  const milestones=new Set([20,40,60]);
- function tick(dt,{playing=true,visible=true,night=false}={}){
+ function tick(dt,{playing=true,visible=true,night=false,livePaused=false}={}){
   const delta=playing&&visible&&Number.isFinite(dt)?Math.max(0,dt):0;
   // Manual previews and replays consume their own time, not the live clock.
-  if(!preview)elapsed+=delta;
+  const liveDelta=livePaused?0:delta;
+  if(!preview)elapsed+=liveDelta;
   while(regular<=60&&elapsed>=regular*60){
    const minute=regular;regular+=2;
    const kinds=night?regularNight:regularDay;
@@ -17,7 +18,7 @@ export function createEventSchedule(){
   for(const minute of [3,13])if(!special.has(minute)&&elapsed>=minute*60){special.add(minute);queue.push({kind:minute===3?(night?'comet':'lotus'):(night?'lunar':'solar'),minute,duration:18});}
   queue.sort((a,b)=>a.minute-b.minute);
   if(preview){preview.age+=delta;if(preview.age>=preview.duration)preview=null;}
-  else if(active){active.age+=delta;if(active.age>=active.duration)active=null;}
+  else if(active){active.age+=liveDelta;if(active.age>=active.duration)active=null;}
   // Timed finales take precedence over regular effects, without interrupting another finale.
   // A manual preview remains separate; its active time cannot unlock a timed performance.
   if(!preview){const due=queue.findIndex(e=>milestones.has(e.minute));if(active&&!milestones.has(active.minute)&&due>=0&&delta<120){queue.push({...active,resumeAge:active.age});active={...queue.splice(due,1)[0],age:0,preview:false};queue.sort((a,b)=>a.minute-b.minute);}}

@@ -28,7 +28,7 @@ try{
    try{await stat(target);await route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:await readFile(target)})}catch{await route.abort()}
   });
   const page=await context.newPage();page.setDefaultTimeout(30000);
-  const captures=[];let view;
+  const captures=[];let view,phase='startup',failure=null;const browserErrors=[];console.log('Begin 3D review '+width+'x'+height);
   async function capture(name){
    await view.scrollIntoViewIfNeeded({timeout:120000});
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.inView==='true',{},{timeout:120000});
@@ -42,7 +42,7 @@ try{
    await view.screenshot({path:resolve(reviewDir,width+'x'+height+'-'+name+'.png'),timeout:120000,animations:'disabled'});
    captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),pbr:await view.getAttribute('data-pbr'),stats});
   }
-  const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error')console.error('Browser console:',m.text())});page.on('crash',()=>console.error('3D browser page crashed '+width+'x'+height));
+  const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error'){if(browserErrors.length<50)browserErrors.push(m.text());console.error('Browser console:',m.text())}});page.on('crash',()=>{browserErrors.push('Page crashed');console.error('3D browser page crashed '+width+'x'+height)});
   try{
    await page.goto(base,{waitUntil:'domcontentloaded'});
    await page.getByRole('link',{name:'Explore 3D Garden ↗',exact:true}).click();
@@ -63,7 +63,7 @@ try{
    assert.equal(await view.getAttribute('data-koi-count'),'8');
    assert.ok(Number(await view.getAttribute('data-foliage-batches'))>=3);
    assert.equal(await page.locator('#quality').inputValue(),'Medium');
-   await page.locator('#clock-date').fill('2026-12-25');
+   phase='calendar';await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');
    await page.locator('#clock-preview').click();
    assert.equal(await view.getAttribute('data-sky-time'),'2026-12-25T05:00:00.000Z');
@@ -110,7 +110,7 @@ try{
    for(const season of ['spring','summer','rain','autumn','winter']){await page.locator('#garden-season').selectOption(season);assert.equal(await view.getAttribute('data-season'),season);}
    await page.locator('#garden-season').selectOption('auto');
    await page.locator('#clock-date').fill('2026-12-25');await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
-   await capture('day-garden');
+   phase='visual captures';await capture('day-garden');
    await page.locator('#camera-view').selectOption('bridge');await capture('timber-bridge');await page.locator('#camera-view').selectOption('maple');await capture('maple');await page.locator('#camera-view').selectOption('ginkgo');await capture('ginkgo');await page.locator('#camera-view').selectOption('path');await capture('flower-path');await page.locator('#reset').click();
    await page.locator('#event-kind').selectOption('solar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'solar');await page.locator('#event-sky-focus').click();assert.equal(await view.getAttribute('data-sky-explorer'),'on');await capture('solar-halo');await page.locator('#event-stop').click();await page.locator('#sky-toggle').click();
    await page.locator('#clock-time').fill('00:00');await page.locator('#clock-preview').click();
@@ -119,7 +119,7 @@ try{
    await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
    await page.locator('#event-kind').selectOption('lotus');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lotus');await page.locator('#event-stop').click();assert.equal(await view.getAttribute('data-event'),'idle');
    await page.locator('#event-kind').selectOption('finaleday');await page.locator('#finale-minute').selectOption('20');await page.locator('#event-preview').click();assert.ok((await page.locator('#finale-chapter').innerText()).includes('20-minute finale'));await page.locator('#event-stop').click();assert.equal(await page.locator('#finale-detail').isVisible(),false);
-   await page.locator('#dragon-preview').click();
+   phase='dragon controls';await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'Kohaku');
    assert.equal(await view.getAttribute('data-dragon-stage'),'Emerging');
    assert.ok((await page.locator('#dragon-note').innerText()).includes('Paused'));
@@ -128,7 +128,8 @@ try{
    assert.equal(await view.getAttribute('data-dragon-stage'),'idle');
    assert.equal(await page.locator('#dragon-variant option').count(),9);assert.ok(await page.locator('#rare-dragon').isChecked());
    for(const [index,name] of ['Kohaku','Sanke','Showa','Asagi','Butterfly Koi','Platinum','Yamabuki Ogon','Shusui'].entries()){await page.locator('#dragon-variant').selectOption(String(index));await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),name);assert.ok(await page.locator('#dragon-variant').isDisabled());await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),'idle');}await page.locator('#dragon-variant').selectOption('auto');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-3d-journal-v1')||'[]').some(x=>x.id.startsWith('dragon:'))),false);
-   await page.locator('#quality').selectOption('Low');
+   phase='manual dragon play and pause';await page.locator('#dragon-preview').click();await view.scrollIntoViewIfNeeded();const clock=await page.locator('#event-clock').innerText();const start=Number(await view.getAttribute('data-animation-time'));await page.locator('#motion').click();await view.scrollIntoViewIfNeeded();await page.waitForFunction(t=>Number(document.querySelector('#viewport')?.dataset.animationTime)>t+.2,start,{timeout:120000});await page.locator('#motion').click();await view.scrollIntoViewIfNeeded();const frozen=Number(await view.getAttribute('data-animation-time'));await page.waitForTimeout(1000);assert.equal(Number(await view.getAttribute('data-animation-time')),frozen);assert.equal(await page.locator('#event-clock').innerText(),clock);await page.locator('#dragon-preview').click();
+   phase='quality switches';await page.locator('#quality').selectOption('Low');
    assert.equal(await view.getAttribute('data-models'),'fallback');
    await page.locator('#quality').selectOption('Medium');
    if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});const restored=await view.getAttribute('data-models');console.log('Medium restored model types: '+restored);assert.equal(restored,'4/4');}
@@ -137,13 +138,14 @@ try{
    await page.locator('#quality').selectOption('High');
    await view.scrollIntoViewIfNeeded();
    if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});assert.equal(await view.getAttribute('data-models'),'4/4');}
-   await capture('high-quality');
+   phase='high quality capture';await capture('high-quality');
    assert.deepEqual(errors,[]);
    console.log('PASS 3D Chromium '+width+'x'+height);
   }catch(error){
+   failure={phase,message:String(error?.message||error),stack:String(error?.stack||'')};console.error('3D review failure',JSON.stringify(failure));
    try{await page.screenshot({path:resolve(reviewDir,width+'x'+height+'-failure.png'),timeout:15000});}catch{}
    throw error;
-  }finally{await writeFile(resolve(reviewDir,width+'x'+height+'-render-stats.json'),JSON.stringify({captures,errors},null,2));await context.close()}
+  }finally{await writeFile(resolve(reviewDir,width+'x'+height+'-render-stats.json'),JSON.stringify({captures,errors,browserErrors,failure},null,2));await context.close()}
   /* finished review context */
  }
 }finally{await browser?.close();server.kill()}
