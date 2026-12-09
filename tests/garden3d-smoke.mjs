@@ -40,6 +40,7 @@ try{
    await page.waitForFunction(()=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>0,{},{timeout:120000});
    assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
+   assert.equal(await view.getAttribute('data-koi-count'),'8');
    await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');
    await page.locator('#clock-preview').click();
@@ -95,7 +96,7 @@ try{
    await page.locator('#quality').selectOption('Low');
    assert.equal(await view.getAttribute('data-models'),'fallback');
    await page.locator('#quality').selectOption('Medium');
-   if(hasAssets)await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.models==='4/4',{},{timeout:120000});
+   if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});const restored=await view.getAttribute('data-models');console.log('Medium restored model types: '+restored);assert.equal(restored,'4/4');}
    assert.deepEqual(errors,[]);
    console.log('PASS 3D Chromium '+width+'x'+height);
   }finally{await context.close()}

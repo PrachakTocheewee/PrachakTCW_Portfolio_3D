@@ -24,9 +24,10 @@ export async function addApprovedModels(world,{pond,pathClear,quality,isCurrent}
  const response=await fetch(new URL('manifest.json',base));
  if(!response.ok)return result;
  let manifest;try{manifest=await response.json()}catch{return result}
+ if(!isCurrent())return result;
  const loader=new GLTFLoader();
  const group=new T.Group();group.userData.approvedModelGroup=true;world.add(group);
- let triangles=0;const budget=quality==='High'?220000:120000;
+ let triangles=0;const budget=220000;const extra=[];
  for(const item of plan){
   if(!isCurrent())break;
   const entry=manifest.assets?.[item.id];
@@ -42,7 +43,7 @@ export async function addApprovedModels(world,{pond,pathClear,quality,isCurrent}
    if(!Number.isFinite(width)||width<.0001){release(source);continue}
    const scale=item.width/width;
    const points=item.points.filter(([x,z])=>((x-pond[0])/(pond[2]+item.width/2))**2+((z-pond[1])/(pond[3]+item.width/2))**2>1&&!pathClear(x,z));
-   const limit=quality==='High'?points.length:Math.min(1,points.length);
+   const limit=Math.min(1,points.length);
    let used=0;
    for(let i=0;i<limit&&triangles+count<=budget;i++){
     const [x,z]=points[i],outer=new T.Group(),object=i===0?source:source.clone(true);
@@ -50,8 +51,9 @@ export async function addApprovedModels(world,{pond,pathClear,quality,isCurrent}
     const centered=new T.Group();centered.add(object);centered.position.set(-center.x,-box.min.y,-center.z);
     outer.add(centered);outer.scale.setScalar(scale);outer.rotation.y=i*.8;outer.position.set(x,0,z);group.add(outer);triangles+=count;used++;
    }
-   if(used)result.loaded++;else release(source);
+   if(used){result.loaded++;if(quality==='High')extra.push({item,source,center,box,scale,count,points:points.slice(1)});}else release(source);
   }catch(e){if(source&&!source.parent)release(source);console.warn('Model unavailable:',item.id,e)}
  }
+ if(isCurrent())for(const {source,center,box,scale,count,points} of extra){for(const [x,z] of points){if(triangles+count>budget)break;const outer=new T.Group(),centered=new T.Group();centered.add(source.clone(true));centered.position.set(-center.x,-box.min.y,-center.z);outer.add(centered);outer.scale.setScalar(scale);outer.rotation.y=.8;outer.position.set(x,0,z);group.add(outer);triangles+=count;}}
  return result;
 }

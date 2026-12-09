@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {koiVariants,dragonProfiles,koiOrbit} from '../public/3d-lab/koi-variants.js';
+test('eight unique koi and dragon face profiles',()=>{assert.equal(koiVariants.length,8);assert.equal(new Set(koiVariants.map(x=>x[0])).size,8);assert.equal(dragonProfiles.length,8);assert.equal(new Set(dragonProfiles.map(x=>JSON.stringify(x))).size,8)});
+test('initial fish phases are evenly spaced and all orbits remain inside pond',()=>{for(let i=0;i<8;i++){const p=koiOrbit(i,8);assert.equal(p.phase,i*Math.PI/4);assert.ok(p.radiusX<.75&&p.radiusZ<.75)}});
