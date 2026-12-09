@@ -18,3 +18,5 @@ button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{c
 #audio-status,#special-date{font-size:13px;color:var(--mint)}#audio-volume{max-width:130px;accent-color:var(--mint)}#special-date:empty{display:none}
 
 #sky-constellation{max-width:100%}#sky-constellation-status{font-size:12px;color:var(--muted);flex-basis:100%;overflow-wrap:anywhere}
+
+#finale-detail:not([hidden]){display:grid;gap:6px;padding:12px 0}#finale-progress{width:100%;accent-color:var(--mint)}#finale-time{color:var(--muted)}
