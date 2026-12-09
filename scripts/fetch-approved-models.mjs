@@ -72,3 +72,36 @@ for(const [kind,id] of Object.entries(materials)){
 await mkdir(pbrRoot,{recursive:true});await writeFile(resolve(pbrRoot,'manifest.json'),JSON.stringify(materialManifest,null,2)+'\n');
 console.log('Verified PBR materials',Object.keys(materialManifest.materials).length+'/4');
  if(Object.keys(materialManifest.materials).length!==4)console.warn('PBR review incomplete; inspect individual material fallback diagnostics.');
+
+// Separate optional realism pack; the four approved foreground assets remain mandatory.
+// Only accept known Poly Haven hosts, checksums, safe paths and a bounded total pack.
+const realism={provider:'Poly Haven',license:'CC0',assets:{}};
+for(const id of ['pine_tree_01','fir_tree_01','tree_small_02']){
+ const stage=resolve(root,'.stage-'+id),target=resolve(root,id),before=total;
+ try{
+  const data=await(await request('https://api.polyhaven.com/files/'+id)).json(),file=data.gltf?.['1k']?.gltf;
+  if(!file)throw Error('No 1k glTF');
+  const entries=[file,...Object.values(file.include||{})];
+  const declared=entries.reduce((sum,x)=>sum+(Number(x.size)||0),0);
+  if(declared>18*1024*1024||total+declared>65*1024*1024)throw Error('Optional model byte budget');
+  await rm(stage,{recursive:true,force:true});await mkdir(stage,{recursive:true});
+  await download(file,resolve(stage,'model.gltf'));
+  for(const [name,info] of Object.entries(file.include||{}))await download(info,safeFile(stage,name));
+  if(total-before>18*1024*1024)throw Error('Optional model byte budget');
+  const gltf=JSON.parse(await readFile(resolve(stage,'model.gltf'),'utf8'));
+  if(gltf.asset?.version!=='2.0')throw Error('Expected glTF 2.0');
+  for(const obj of [...(gltf.buffers||[]),...(gltf.images||[])])if(obj.uri&&!obj.uri.startsWith('data:'))await readFile(safeFile(stage,decodeURIComponent(obj.uri)));
+  await rm(target,{recursive:true,force:true});await rename(stage,target);
+  realism.assets[id]={file:id+'/model.gltf',source:'https://polyhaven.com/a/'+id};
+  console.log('Verified realism tree',id);
+ }catch(error){total=before;await rm(stage,{recursive:true,force:true});console.warn('Realism tree fallback',id,error.message);}
+}
+await writeFile(resolve(root,'realism-manifest.json'),JSON.stringify(realism,null,2)+'\n');
+try{
+ const id='garden_nook',data=await(await request('https://api.polyhaven.com/files/'+id)).json();
+ const file=data.hdr?.['1k']?.hdr;
+ await download(file||{url:'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/garden_nook_1k.hdr'},resolve(pbrRoot,'daylight.hdr'));
+ const bytes=await readFile(resolve(pbrRoot,'daylight.hdr'));
+ if(!['#?RADIANCE','#?RGBE'].some(x=>bytes.subarray(0,x.length).toString('ascii')===x))throw Error('Invalid Radiance header');
+ console.log('Verified HDRI garden_nook',bytes.length);
+}catch(error){await rm(resolve(pbrRoot,'daylight.hdr'),{force:true});console.warn('HDRI fallback',error.message);}

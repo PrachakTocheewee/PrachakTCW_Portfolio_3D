@@ -103,7 +103,7 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  const n=.5+.5*Math.sin(x*.24+Math.cos(z*.31)*2)*Math.cos(z*.19);
  const c=near.clone().lerp(far,T.MathUtils.smoothstep(edge,1.05,2.8)).lerp(shade,n*.26);colors.push(c.r,c.g,c.b)}
  terrain.setAttribute('color',new T.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();
- const land=new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));land.receiveShadow=true;parent.add(land);
+ const land=new T.Mesh(terrain,photoMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:1}),'ground',42,42,{tint:0xe2e5d7}));land.receiveShadow=true;parent.add(land);
  const shrubs=[],reeds=[],groundCover=[];
  const leafColors=[0x304c29,0x476d32,0x688344,0x82964d,0x536d38];
  for(let j=0;j<38;j++){const theta=j*6.283/38+.15;const x=p[0]+Math.cos(theta)*(p[2]+.72+rand()*.7),z=p[1]+Math.sin(theta)*(p[3]+.72+rand()*.7);if(excludePath(x,z)||(z>3.4&&Math.abs(x-pathCenter(z))<1.5))continue;

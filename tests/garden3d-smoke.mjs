@@ -40,7 +40,7 @@ try{
    const stats=JSON.parse(await view.getAttribute('data-render-stats')||'{}');
    assert.ok(stats.calls>0&&stats.geometries>0&&stats.width>0&&stats.height>0,'Missing render counters');assert.equal(stats.scope,'all render passes per frame');assert.ok(Number.isFinite(stats.renderSubmitMs)&&stats.renderSubmitMs>=0);
    await view.screenshot({path:resolve(reviewDir,width+'x'+height+'-'+name+'.png'),timeout:120000,animations:'disabled'});
-   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),pbr:await view.getAttribute('data-pbr'),pondSurface:await view.getAttribute('data-pond-surface'),stats});
+   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),pbr:await view.getAttribute('data-pbr'),hdri:await view.getAttribute('data-hdri'),realismTrees:await view.getAttribute('data-realism-trees'),realismTreeTriangles:await view.getAttribute('data-realism-tree-triangles'),pondSurface:await view.getAttribute('data-pond-surface'),stats});
   }
   const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error'){if(browserErrors.length<50)browserErrors.push(m.text());console.error('Browser console:',m.text())}});page.on('crash',()=>{browserErrors.push('Page crashed');console.error('3D browser page crashed '+width+'x'+height)});
   try{
