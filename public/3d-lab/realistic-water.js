@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {withExistingShadows} from './water-render-budget.js';
+import {encodeWaterNormal,tuneWaterFragment} from './water-normal.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
 import {dragonPose,dragonVertex,dragonFlight,koiSwimSway,koiTailYaw,chooseDragonIndex} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
@@ -183,8 +184,7 @@ export async function buildPondSurface(parent,p,quality){
    const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
    const dx=.085*Math.cos(3*u+2*v+phase)+.12*Math.cos(7*u-4*v)+.05*Math.sin(13*u+9*v);
    const dy=.075*Math.cos(3*u+2*v+phase)-.11*Math.cos(7*u-4*v)+.07*Math.sin(13*u+9*v);
-   const l=Math.hypot(dx,dy,1),i=(y*n+x)*4;
-   data[i]=Math.round(127.5*(1-dx/l));data[i+1]=Math.round(127.5*(1+1/l));data[i+2]=Math.round(127.5*(1-dy/l));data[i+3]=255;
+   encodeWaterNormal(data,(y*n+x)*4,dx,dy);
   }
   const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
  }
@@ -194,7 +194,7 @@ export async function buildPondSurface(parent,p,quality){
  // Capture Water2's internally owned reflection/refraction render targets during its
  // render callback so disposal can release them even though Water2 keeps them private.
  const targets=new Set();
- const surface=new Water(geometry,{color:0xffffff,scale:.65,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
+ const surface=new Water(geometry,{color:0xffffff,scale:1.65,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
  const originalRender=surface.onBeforeRender;
  surface.onBeforeRender=function(renderer,...args){
   const originalSet=renderer.setRenderTarget;
@@ -208,14 +208,11 @@ export async function buildPondSurface(parent,p,quality){
  };
  // Water2 is opaque in the main pass but samples the submerged scene in its
  // refraction pass. Keep grazing-angle reflection while limiting distortion.
- const originalFragment=surface.material.fragmentShader;
- // Water2's normal uses the green channel as its vertical component.
- // Reduce UV displacement without changing the reflection/refraction cameras.
- const distortionPattern=/coord\.xy\s*\+=\s*coord\.z\s*\*\s*normal\.xz\s*\*\s*0\.05\s*;/;
- if(distortionPattern.test(originalFragment)){
-  surface.material.fragmentShader=originalFragment.replace(distortionPattern,'coord.xy += coord.z * normal.xz * 0.009;');
-  surface.material.needsUpdate=true;
- }
+ // Match the pinned r180 shader's actual UV expression, not an older form.
+ const tuned=tuneWaterFragment(surface.material.fragmentShader);
+ if(tuned.applied){surface.material.fragmentShader=tuned.shader;surface.material.needsUpdate=true;}
+ else console.warn('Water distortion tuning not applied: shader expression changed');
+ surface.userData.distortionTuned=tuned.applied;
  surface.rotation.x=-Math.PI/2;surface.position.set(p[0],-.055,p[1]);surface.name='Planar pond reflection and refraction';parent.add(surface);
  // Additive caustics on a separate floor plane; depth-tested so fish occlude it.
  const uniforms={clock:{value:0},strength:{value:.20}};

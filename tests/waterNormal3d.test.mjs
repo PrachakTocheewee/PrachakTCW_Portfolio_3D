@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {encodeWaterNormal,tuneWaterFragment} from '../public/3d-lab/water-normal.js';
+function decode(a){const v=[2*a[0]/255-1,a[2]/255,2*a[1]/255-1],l=Math.hypot(...v);return v.map(x=>x/l)}
+test('flat Water2 normal is upright, with blue encoding the vertical axis',()=>{const a=new Uint8Array(4);encodeWaterNormal(a,0,0,0);assert.deepEqual([...a],[128,128,255,255]);const v=decode(a);assert.ok(v[1]>.9999);assert.ok(Math.abs(v[2])<.005)});
+test('sloped normal matches r180 shader within quantization error',()=>{const a=new Uint8Array(4);for(const [x,z] of [[.15,-.2],[-.3,.25],[.01,.01]]){encodeWaterNormal(a,0,x,z);const v=decode(a),l=Math.hypot(x,z,1);assert.ok(Math.abs(v[0]+x/l)<.006);assert.ok(Math.abs(v[1]-1/l)<.006);assert.ok(Math.abs(v[2]+z/l)<.006)}});
+test('distortion tuning targets actual pinned Water2 UV expression and reports mismatches',()=>{const r=tuneWaterFragment('vec2 uv = coord.xy + coord.z * normal.xz * 0.05;');assert.equal(r.applied,true);assert.ok(r.shader.includes('0.012'));assert.equal(tuneWaterFragment('unexpected shader').applied,false)});
