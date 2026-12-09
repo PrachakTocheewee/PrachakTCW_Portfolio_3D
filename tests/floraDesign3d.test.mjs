@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {borderFlowerColor,featureLeafProfile} from '../public/3d-lab/flora-design.js';
+test('all flower categories resolve to valid colors and use distinct palettes',()=>{for(let t=0;t<6;t++)for(let i=0;i<6;i++){const c=borderFlowerColor(t,i);assert.ok(Number.isInteger(c)&&c>=0&&c<=0xffffff)}assert.notEqual(borderFlowerColor(1),borderFlowerColor(2));assert.notEqual(borderFlowerColor(2),borderFlowerColor(3))});
+test('maple stays wider than ginkgo, with both leaf profiles finite',()=>{const a=featureLeafProfile('maple'),b=featureLeafProfile('ginkgo');assert.ok(a.spread>b.spread);assert.ok(b.vertical>a.vertical);for(const p of [a,b])for(const v of Object.values(p))assert.ok(Number.isFinite(v)&&v>0)});

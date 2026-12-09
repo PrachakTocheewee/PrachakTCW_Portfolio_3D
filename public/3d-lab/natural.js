@@ -42,7 +42,7 @@ function fullBloom(parent,h,rnd,quality,bark){
    for(let k=0;k<perTwig;k++){
     const u=rnd(),az=rnd()*Math.PI*2,rr=Math.sqrt(rnd())*h*.12;
     const px=T.MathUtils.lerp(fork.x,end.x,.32+.68*u)+Math.cos(az)*rr,py=T.MathUtils.lerp(fork.y,end.y,.32+.68*u)+(rnd()-.38)*h*.15,pz=T.MathUtils.lerp(fork.z,end.z,.32+.68*u)+Math.sin(az)*rr;
-    const size=h*.0115*(.8+rnd()*.8),rotation=[(rnd()-.5)*Math.PI, rnd()*Math.PI*2, rnd()*Math.PI*2];
+    const size=h*.014*(.8+rnd()*.8),rotation=[(rnd()-.5)*Math.PI, rnd()*Math.PI*2, rnd()*Math.PI*2];
     flowers.push({p:[px,py,pz],s:[size,size,size],r:rotation,c:palette[Math.floor(rnd()*palette.length)]});
     if(quality==='High'&&k%3===0)centers.push({p:[px,py,pz],s:[size*.11,size*.11,size*.11],r:[0,0,0],c:0xe8b56b});
    }
@@ -116,7 +116,7 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  const limbs=[],nearLeaves=Array.from({length:5},()=>[]),farLeaves=Array.from({length:5},()=>[]);const species=[{name:'Japanese red pine',width:.31,base:.30,fall:.18,color:[0x344c2e,0x4b6738,0x67854a],scale:.78},{name:'Japanese cedar',width:.18,base:.16,fall:.82,color:[0x284b36,0x3d6443,0x507b4d],scale:.74},{name:'Japanese oak',width:.38,base:.42,fall:.34,color:[0x38512c,0x58763e,0x78984f],scale:1.3},{name:'Japanese beech',width:.32,base:.38,fall:.43,color:[0x557042,0x76934e,0x9baa65],scale:1.12},{name:'Japanese maple',width:.29,base:.34,fall:.30,color:[0x486637,0x6e843f,0x9c8c49],scale:1.05}];
  const woodlandPalette=[0x293f23,0x3b582a,0x4d6e32,0x60833a,0x81964d,0xa0af64,0x35523a,0x6b8854];
  const barkMap=tex(0x6b6049,'bark');barkMap.repeat.set(2,3);
- const woodMat=new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.045,roughness:1});
+ const woodMat=photoMaterial(new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.045,roughness:1}),'bark',1,3,{tint:0xa79880});
  const addLimb=(from,to,r,c)=>{const d=to.clone().sub(from),q=new T.Quaternion().setFromUnitVectors(V(0,1,0),d.clone().normalize()),e=new T.Euler().setFromQuaternion(q);limbs.push({p:from.clone().add(to).multiplyScalar(.5).toArray(),s:[r,d.length(),r],r:[e.x,e.y,e.z],c})};
  const groundY=(x,z)=>{const edge=Math.max(Math.abs(x)/15,Math.abs(z)/14),t=T.MathUtils.smoothstep(edge,.85,1.08),outer=Math.max(0,edge-1.1);return T.MathUtils.lerp(-1.55,-.16,t)+(Math.sin(x*.103+z*.061)*1.3+Math.cos(z*.18-x*.07)*.7+1.8)*Math.min(1,outer*.8)};
  function woodlandTree(x,z,h,near,index){
