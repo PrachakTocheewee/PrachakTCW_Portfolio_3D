@@ -23,4 +23,11 @@ button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true]{c
 
 .journal-replays{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}.journal-replays h3{font-size:15px;margin:4px 0}button:disabled{cursor:not-allowed;opacity:.55}#garden-journal[open]{overflow-wrap:anywhere}
 
-html[data-embedded='true'] main{padding-top:12px}html[data-embedded='true'] .kicker{margin-top:12px}html[data-embedded='true'] h1{font-size:clamp(25px,4vw,42px)}html[data-embedded='true'] #viewport{height:clamp(300px,65vh,760px)}
+html[data-embedded='true'] main{padding:12px clamp(8px,2vw,26px) 30px}html[data-embedded='true'] .kicker{margin-top:12px}html[data-embedded='true'] h1{font-size:clamp(25px,4vw,42px)}html[data-embedded='true'] #viewport{height:clamp(240px,72vh,850px);height:clamp(240px,72dvh,850px);border-radius:10px}
+.garden-embedded-heading{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.04em;margin:0 0 8px}
+#design-comparison summary{cursor:pointer;color:var(--accent)}
+html[data-embedded='true'] #portfolio-focus-return{display:inline-block;margin-top:18px}
+html[data-embedded='true'] .garden-primary-controls{gap:6px}
+@media(max-width:650px){html[data-embedded='true'] main{padding:8px 8px 24px}html[data-embedded='true'] #viewport{height:clamp(230px,68dvh,680px)}html[data-embedded='true'] .garden-primary-controls label{flex:1 1 140px;min-width:0}html[data-embedded='true'] .garden-primary-controls select{max-width:100%;min-width:0}html[data-embedded='true'] .garden-primary-controls .muted{display:none}}
+@media(max-width:950px) and (max-height:480px){html[data-embedded='true'] #viewport{height:clamp(160px,76dvh,380px)}}
+

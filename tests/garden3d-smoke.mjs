@@ -51,7 +51,7 @@ try{
    await host.getByRole('button',{name:'Explore 3D Garden ↗',exact:true}).click();
    const modal=host.getByRole('dialog',{name:'Enchanted Garden 3D'});await modal.waitFor({state:'visible'});
    const frame=await modal.locator('iframe.garden3d-frame').elementHandle();page=await frame.contentFrame();assert.ok(page,'Embedded garden frame not found');
-   await page.waitForURL('**/3d-lab/?embedded=1');assert.equal(new URL(host.url()).pathname,'/');
+   await page.waitForURL('**/3d-lab/?embedded=1');assert.equal(new URL(host.url()).pathname,'/');await page.waitForFunction(()=>document.documentElement.dataset.embedded==='true');assert.equal(await page.locator('#design-comparison').getAttribute('open'),null);assert.ok(await page.locator('#viewport').evaluate(el=>el.getBoundingClientRect().top<80),'3D viewport must be visible near the top');
    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.engineError||document.querySelector('#viewport canvas'),{},{timeout:120000});
    assert.equal(await page.locator('#viewport').getAttribute('data-engine-error'),null,'3D engine failed during module import: '+await page.locator('#status').innerText());
    await page.locator('#viewport canvas').waitFor({state:'visible',timeout:120000});
@@ -145,7 +145,7 @@ try{
    await view.scrollIntoViewIfNeeded();
    if(hasAssets){await page.waitForFunction(()=>/^\d+\/4$/.test(document.querySelector('#viewport')?.dataset.models||''),{},{timeout:120000});assert.equal(await view.getAttribute('data-models'),'4/4');}
    phase='high quality capture';await capture('high-quality');
-   phase='return to focus';await page.locator('#portfolio-focus-return').click();await host.locator('iframe.garden3d-frame').waitFor({state:'detached'});assert.equal(await host.locator('html').getAttribute('data-focus'),'on');assert.equal(await host.locator('#about h1').isVisible(),true);assert.equal(new URL(host.url()).pathname,'/');assert.deepEqual(errors,[]);
+   phase='return to focus';await host.getByRole('button',{name:'← Focus Mode',exact:true}).click();await host.locator('iframe.garden3d-frame').waitFor({state:'detached'});assert.equal(await host.locator('html').getAttribute('data-focus'),'on');assert.equal(await host.locator('#about h1').isVisible(),true);assert.equal(new URL(host.url()).pathname,'/');assert.equal(await host.getByRole('button',{name:'Explore 3D Garden ↗',exact:true}).evaluate(el=>document.activeElement===el),true);assert.deepEqual(errors,[]);
    console.log('PASS integrated Focus / 3D Explore Chromium '+width+'x'+height);
   }catch(error){
    failure={phase,message:String(error?.message||error),stack:String(error?.stack||'')};console.error('3D review failure',JSON.stringify(failure));
