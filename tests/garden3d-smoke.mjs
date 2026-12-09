@@ -126,6 +126,8 @@ try{
    await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'idle');
    assert.equal(await view.getAttribute('data-dragon-stage'),'idle');
+   assert.equal(await page.locator('#dragon-variant option').count(),9);
+   await page.locator('#dragon-variant').selectOption('7');await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),'Shusui');assert.ok(await page.locator('#dragon-variant').isDisabled());await page.locator('#dragon-preview').click();assert.equal(await view.getAttribute('data-dragon'),'idle');await page.locator('#dragon-variant').selectOption('auto');
    await page.locator('#quality').selectOption('Low');
    assert.equal(await view.getAttribute('data-models'),'fallback');
    await page.locator('#quality').selectOption('Medium');

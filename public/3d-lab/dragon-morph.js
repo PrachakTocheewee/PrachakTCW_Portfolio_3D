@@ -26,3 +26,14 @@ export function dragonAppendagePose(seconds){
  return {legs:ease((t-1.9)/3.3),tail:ease((t-2.8)/2.4),
   ripple:clamp((t-.5)/3.5),splash:ease((t-.45)/.45)*(1-ease((t-2.5)/1.1))};
 }
+
+// The replacement koi uses exactly the same continuous swim deformation as the
+// original fish so switching ownership at the end cannot produce a jump.
+export function koiSwimSway(x,t,phase){return .085*Math.pow(clamp((.25-x)/.69),1.5)*Math.sin(t*5.2+x*7+phase)}
+export function koiTailYaw(t,phase){const wave=t*5.2-.44*7+phase;return -Math.atan(.085*(7*Math.cos(wave)-1.5/.69*Math.sin(wave)))}
+export function chooseDragonIndex(selection,next,count){
+ if(!Number.isInteger(count)||count<1)return null;
+ if(Number.isInteger(selection)&&selection>=0&&selection<count)return {index:selection,next};
+ if(selection!==null&&selection!==undefined)return null;
+ const index=((next%count)+count)%count;return {index,next:index+1};
+}
