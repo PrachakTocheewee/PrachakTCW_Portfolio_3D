@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {gardenSurfaceHeight,terrainVertex,shoreRadius} from '../public/3d-lab/garden-surface-profile.js';
+const p=[0,-1,7.8,4.9];
+test('terrain begins at exact pond boundary and preserves bridge landings',()=>{for(let i=0;i<128;i++){const a=i/128*Math.PI*2,[x,y,z]=terrainVertex(p,a,0);assert.ok(Math.abs(shoreRadius(x,z,p)-1)<1e-9);assert.ok(Math.abs(y)<1e-9);}assert.equal(gardenSurfaceHeight(0,8,p),0)});
+test('sculpted garden has continuous positive elevation with varied hills outside the pond',()=>{let max=0;for(let x=-25;x<25;x+=.25)for(let z=-25;z<25;z+=.25){const y=gardenSurfaceHeight(x,z,p);assert.ok(Number.isFinite(y)&&y>=0);assert.ok(Math.abs(y-gardenSurfaceHeight(x+.001,z,p))<.02);max=Math.max(max,y)}assert.ok(max>1);assert.ok(gardenSurfaceHeight(12,10,p)>.2)});

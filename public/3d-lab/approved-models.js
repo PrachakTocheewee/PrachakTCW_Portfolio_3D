@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {gardenGroundHeight} from './landscape-height.js';
+import {gardenSurfaceHeight} from './garden-surface-profile.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Each build owns its materials, textures and geometries. Never share disposed
 // objects across scene rebuilds or attach a late result to an obsolete scene.
@@ -50,18 +50,18 @@ export async function addApprovedModels(world,{pond,pathClear,quality,isCurrent}
     const [x,z]=points[i],outer=new T.Group(),object=i===0?source:source.clone(true);
     object.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
     const centered=new T.Group();centered.add(object);centered.position.set(-center.x,-box.min.y,-center.z);
-    outer.add(centered);outer.scale.setScalar(scale);outer.rotation.y=i*.8;outer.position.set(x,0,z);group.add(outer);triangles+=count;used++;
+    outer.add(centered);outer.scale.setScalar(scale);outer.rotation.y=i*.8;outer.position.set(x,gardenSurfaceHeight(x,z,pond),z);group.add(outer);triangles+=count;used++;
    }
    if(used){result.loaded++;if(quality==='High')extra.push({item,source,center,box,scale,count,points:points.slice(1)});}else release(source);
   }catch(e){if(source&&!source.parent)release(source);console.warn('Model unavailable:',item.id,e)}
  }
- if(isCurrent())for(const {source,center,box,scale,count,points} of extra){for(const [x,z] of points){if(triangles+count>budget)break;const outer=new T.Group(),centered=new T.Group();centered.add(source.clone(true));centered.position.set(-center.x,-box.min.y,-center.z);outer.add(centered);outer.scale.setScalar(scale);outer.rotation.y=.8;outer.position.set(x,0,z);group.add(outer);triangles+=count;}}
+ if(isCurrent())for(const {source,center,box,scale,count,points} of extra){for(const [x,z] of points){if(triangles+count>budget)break;const outer=new T.Group(),centered=new T.Group();centered.add(source.clone(true));centered.position.set(-center.x,-box.min.y,-center.z);outer.add(centered);outer.scale.setScalar(scale);outer.rotation.y=.8;outer.position.set(x,gardenSurfaceHeight(x,z,pond),z);group.add(outer);triangles+=count;}}
  return result;
 }
 
 // Detailed reference vegetation enriches the background without replacing the four
 // signature trees or putting new objects into the walkable garden.
-export async function addRealismTrees(world,{quality,isCurrent}){
+export async function addRealismTrees(world,{quality,isCurrent,pond}){
  const result={loaded:0,instances:0,triangles:0,requested:3};
  if(quality==='Low'||!isCurrent())return result;
  const base=new URL('./approved-assets/',import.meta.url);
@@ -72,7 +72,7 @@ export async function addRealismTrees(world,{quality,isCurrent}){
  const budget=quality==='High'?240000:105000,loader=new GLTFLoader(),extra=[];
  function place(source,box,item,point,i){
   const outer=new T.Group(),centered=new T.Group(),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
-  const [x,z]=point,y=gardenGroundHeight(x,z);
+  const [x,z]=point,y=gardenSurfaceHeight(x,z,pond);
   centered.position.set(-center.x,-box.min.y,-center.z);centered.add(i?source.clone(true):source);outer.add(centered);
   outer.scale.setScalar(item.height/size.y*(1+i*.07));outer.position.set(x,y,z);outer.rotation.y=i*2.399+item.height;group.add(outer);
  }
