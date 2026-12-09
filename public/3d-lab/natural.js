@@ -2,6 +2,7 @@ import * as T from 'three';
 import {photoMaterial} from './photo-materials.js';
 import {encodeWaterNormal} from './water-normal.js';
 import {meadowProfile} from './meadow-field.js';
+import {applyLeafTransmission} from './leaf-transmission.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const O=new T.Object3D();
 const color=(v)=>new T.Color(v);
@@ -50,7 +51,7 @@ function fullBloom(parent,h,rnd,quality,bark){
    }
   }
  }
- const petals=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:.88,emissive:0x352027,emissiveIntensity:.12});
+ const petals=applyLeafTransmission(new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:.88,emissive:0x352027,emissiveIntensity:.035}),'sakura');
  const mesh=instance(sakuraBlossomGeometry(),petals,flowers,parent,quality!=='Low');
  mesh.name='Sakura full bloom';mesh.userData.blossoms=flowers.length;
  if(centers.length)instance(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),centers,parent,false);
@@ -59,7 +60,7 @@ export function naturalTree(parent,kind,x,z,h,rnd,quality='Medium'){const root=n
 if(kind==='sakura'){fullBloom(crown,h,rnd,quality,bark);return crown}
 const leafs=[],petals=[],palette=kind==='maple'?[0x923c26,0xb94e27,0xc77138,0x833b2c]:kind==='ginkgo'?[0xa7a63f,0xd7b64b,0xe6c86b,0x9b9f45]:[0xe1a2b2,0xf4c7d0,0xffe4e3,0xce8197];const spread=kind==='ginkgo'?.22:.37;const n=kind==='ginkgo'?13:10;
 for(let b=0;b<n;b++){const theta=b*2.399+rnd()*.35;const level=b/n;const rad=h*spread*(1-.45*level);const start=V(0,h*(.03+.25*level),0);const fork=V(Math.cos(theta)*rad*.6,h*(.17+.18*level),Math.sin(theta)*rad*.6);branch(crown,start,fork,h*.026,h*.012,bark);for(let j=0;j<4;j++){const a=theta+(j-1.5)*.62;const end=V(fork.x+Math.cos(a)*rad*.65,fork.y+h*(.06+rnd()*.13),fork.z+Math.sin(a)*rad*.65);branch(crown,fork,end,h*.009,.008,bark);for(let k=0;k<(kind==='sakura'?58:75);k++){const u=rnd()*6.283,rr=Math.sqrt(rnd())*h*.105,px=end.x+Math.cos(u)*rr,py=end.y+(rnd()-.45)*h*.16,pz=end.z+Math.sin(u)*rr;const size=h*(kind==='sakura'?.009:.016)*(0.65+rnd()*.8);leafs.push({p:[px,py,pz],s:[size,size,size],r:[rnd()*6.28,rnd()*6.28,rnd()*6.28],c:palette[Math.floor(rnd()*palette.length)]});if(kind==='sakura'&&k%4===0){for(let l=0;l<5;l++){const ang=l*1.257;petals.push({p:[px+Math.cos(ang)*size*.55,py+.01,pz+Math.sin(ang)*size*.55],s:[size*.67,size*.67,size*.67],r:[-1.57,0,ang],c:palette[(k+l)%4]})}}}}}
-const lm=new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.78,emissive:0x2a2316,emissiveIntensity:.1});const foliage=instance(leaf(kind),lm,leafs,crown,true);foliage.userData.seasonFoliage=kind;if(petals.length)instance(leaf('sakura'),lm,petals,crown,false);return crown}
+const lm=applyLeafTransmission(new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.78,emissive:0x2a2316,emissiveIntensity:.025}),kind);const foliage=instance(leaf(kind),lm,leafs,crown,true);foliage.userData.seasonFoliage=kind;if(petals.length)instance(leaf('sakura'),lm,petals,crown,false);return crown}
 export function pathCenter(z){return Math.sin((z-5)*.35)*.72}
 function isLand(x,z,p,margin=.55){return ((x-p[0])/(p[2]+margin))**2+((z-p[1])/(p[3]+margin))**2>1}
 export function flagstone(parent,x,z,stone,rnd){const row=Math.floor(z*10);for(let side=-1;side<=1;side+=2){const r=.31+rnd()*.12;const points=[];for(let j=0;j<7;j++){const a=j*6.283/7,rr=r*(.85+rnd()*.25);points.push(new T.Vector2(Math.cos(a)*rr,Math.sin(a)*rr*.5))}const s=new T.Shape(points);const g=new T.ExtrudeGeometry(s,{depth:.055,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.025,bevelThickness:.018});const o=add(g,stone,parent,x+side*.39+(rnd()-.5)*.12,.028,z+(row%2)*.08);o.rotation.x=-Math.PI/2;o.rotation.z=(rnd()-.5)*.18}}

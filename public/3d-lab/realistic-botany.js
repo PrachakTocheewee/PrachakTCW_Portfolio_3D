@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {applyLeafTransmission} from './leaf-transmission.js';
 import {borderFlowerColor,featureLeafProfile} from './flora-design.js';
 import {photoMaterial} from './photo-materials.js';
 // One connected path network: bridge landings, entrance and an elliptical shore loop.
@@ -121,7 +122,7 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
   const q=Math.round(110+main*65+fine*36+noise*8);reliefPixels.set([q,q,q,255],k);
  }
  const leafMap=tex(veinPixels),leafRelief=tex(reliefPixels);leafMap.colorSpace=T.SRGBColorSpace;
- const leafMat=new T.MeshStandardMaterial({color:0xffffff,map:leafMap,bumpMap:leafRelief,bumpScale:sakura?.008:.012,roughness:sakura?.78:.69,side:T.DoubleSide,emissive:sakura?0x46202a:0x17270c,emissiveIntensity:.07});
+ const leafMat=applyLeafTransmission(new T.MeshStandardMaterial({color:0xffffff,map:leafMap,bumpMap:leafRelief,bumpScale:sakura?.008:.012,roughness:sakura?.78:.69,side:T.DoubleSide,emissive:sakura?0x46202a:0x17270c,emissiveIntensity:.025}),kind);
  // Overlapping tapered segments and rounded junctions hide open-looking branch seams.
  const wood=batch(root,new T.CylinderGeometry(.72,1,1,quality==='Low'?6:9),bark,branches.map(b=>({...b,s:[b.s[0],b.s[1]+b.s[0]*.85,b.s[2]]})));wood.castShadow=true;
  if(quality!=='Low'){
