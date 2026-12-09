@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {createActivityClock,initialGardenQuality} from './garden-activity.js';
+import {buildTimberBridge} from './timber-bridge.js';
 import {finaleState} from './finale-state.js';
 import {celestialEffectPosition} from './celestial-effect-state.js';
 import {applySeasonFoliage} from './season-foliage.js';
@@ -85,7 +86,7 @@ async function loadPhotoEnvironment(){
 loadPhotoEnvironment();
 try{lighting=createRealisticLighting({renderer,scene,sun,hemi,quality,legacySky:skyMesh});}catch(e){console.warn('Enhanced lighting unavailable',e);}
 
-function cameraView(name='garden'){skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,.4,0,17,13,19],pond:[p[0],-.12,p[1],p[0]+2,5.4,p[1]+7],waterfall:[p[0]-p[2]+.4,1,p[1]-.2,p[0]-p[2]+4,3,p[1]+4.2],trees:[-9,3,7,-4,3.6,12],path:[0,.4,9,1.8,1.7,12.5],maple:[-9,2.7,7,-3,3.1,10],ginkgo:[9,3,7,3,3.7,11]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){cameraView('garden');$('camera-view').value='garden'}reset();
+function cameraView(name='garden'){skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,.4,0,17,13,19],pond:[p[0],-.12,p[1],p[0]+2,5.4,p[1]+7],waterfall:[p[0]-p[2]+.4,1,p[1]-.2,p[0]-p[2]+4,3,p[1]+4.2],trees:[-9,3,7,-4,3.6,12],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],maple:[-9,2.7,7,-3,3.1,10],ginkgo:[9,3,7,3,3.7,11]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){cameraView('garden');$('camera-view').value='garden'}reset();
 function mesh(g,m,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function beam(a,b,r1,r2,m,parent){const d=b.clone().sub(a),o=mesh(new T.CylinderGeometry(r2,r1,d.length(),8),m,parent);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
 const temp=new T.Object3D();
@@ -121,7 +122,7 @@ if(real){for(const [kind,x,z,h] of [['sakura',-9,-8,6.6],['sakura',9,-8,6.2],['m
 const grass=[],flowers=[],centers=[];for(let i=0;i<2000;i++){const x=(rnd()-.5)*28,z=(rnd()-.5)*25;if(inPond(x,z,p,.9)||Math.abs(x-(style==='meadow'?-5:0))<1.1&&z>p[1]+p[3])continue;const h=.1+rnd()*.25;grass.push([x,h/2,z,.035,h,.055,rnd()*6,rnd()>.5?0x749348:0x557a3b]);if(i%5===0){flowers.push([x,h+.06,z,.12,.045,.12,rnd()*6,i%3===0?0xf7f0d8:i%3===1?c.flowers:0xb3a2d8]);centers.push([x,h+.11,z,.035,.025,.035,0,0xe1b84b])}}
 inst(new T.ConeGeometry(1,1,3),mat(0xffffff),grass,world);inst(new T.SphereGeometry(1,8,5),mat(0xffffff),flowers,world);inst(new T.SphereGeometry(1,7,5),mat(0xffffff),centers,world);
 for(let i=0;i<23;i++){const z=13-i*.37,x=(style==='meadow'?-5:0)+Math.sin(i*.33)*.32;if(!inPond(x,z,p,.35))mesh(new T.CylinderGeometry(.65,.71,.12,7),stone,world,x,.06,z,1,.6,.62).rotation.y=rnd()*6}
-}if(c.bridge)bridge(p);for(const x of [-2.3,2.3])lantern(x,p[1]+p[3]+2);if(style==='moon'){for(let i=0;i<5;i++)rock(-3+i*.4,0,-.7, .65,stone)}
+}if(c.bridge){if(real)buildTimberBridge(world,p,quality);else bridge(p);}for(const x of [-2.3,2.3])lantern(x,p[1]+p[3]+2);if(style==='moon'){for(let i=0;i<5;i++)rock(-3+i*.4,0,-.7, .65,stone)}
 const wx=p[0]-p[2]+.4,wz=p[1]-.2;for(let i=0;i<(real?0:11);i++)rock(wx-.9+(rnd()-.5)*1.2,.15+i*.19,wz+(rnd()-.5)*1.6,.65+rnd()*.4,stone);
 if(real){cascade=buildCascade(world,wx,wz,quality,stone);fallUpdate=cascade.update;}const dropMat=new T.MeshStandardMaterial({color:0xbde5e4,transparent:true,opacity:.65,roughness:.2});for(let i=0;i<(real?0:24);i++){const o=mesh(new T.SphereGeometry(.055,6,5),dropMat,world,wx,0,wz,.8,3,.8);o.castShadow=false;drops.push({o,phase:rnd(),x:wx+(rnd()-.5)*.75,z:wz+(rnd()-.5)*.65})}
 if(real){try{koiSchool=buildKoiSchool(world,p,quality)}catch(error){console.warn('Koi school fallback',error);for(let i=0;i<6;i++)makeFish(p,i)}}else for(let i=0;i<6;i++)makeFish(p,i);if(real){wildlife=buildWoodlandLife(world,p,quality);wildlife.setPaused(!playing);}view.dataset.foliageBatches=String(applySeasonFoliage(world,activeSeason));view.dataset.koiCount=String(koiSchool?.count||fish.length);syncDragonControl();
