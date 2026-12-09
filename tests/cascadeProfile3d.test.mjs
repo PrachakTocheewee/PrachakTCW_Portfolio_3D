@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {cascadeTiers,cascadePoint,cliffFrontAt,cliffFacePoint} from '../public/3d-lab/cascade-profile.js';
+test('all waterfall tiers share a continuous cross section at adjoining outlets',()=>{const ts=cascadeTiers(-7.4,-1.2);for(let i=0;i<2;i++)for(let j=0;j<=20;j++){const a=cascadePoint(ts[i],j/20,1),b=cascadePoint(ts[i+1],j/20,0);assert.ok(Math.hypot(...a.map((x,k)=>x-b[k]))<1e-9);}assert.ok(Math.abs(cascadePoint(ts[2],.5,1)[1]+.055)<1e-9)});
+test('the eroded cliff stays behind the central water route',()=>{const x=-7.4,z=-1.2,ts=cascadeTiers(x,z);for(let y=-.055;y<=1.86;y+=.01){const p=cliffFacePoint(x,z,y,.5,ts);assert.ok(p[0]<cliffFrontAt(y,ts)-.10);assert.ok(p.every(Number.isFinite));}});

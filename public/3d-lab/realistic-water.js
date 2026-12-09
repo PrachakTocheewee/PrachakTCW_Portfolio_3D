@@ -2,6 +2,9 @@ import * as T from 'three';
 import {withExistingShadows} from './water-render-budget.js';
 import {encodeWaterNormal,tuneWaterFragment} from './water-normal.js';
 import {weatheredStoneGeometry} from './weathered-stones.js';
+import {cascadeTiers,cascadePoint} from './cascade-profile.js';
+import {buildCascadeCliff} from './cascade-cliff.js';
+import {photoMaterial} from './photo-materials.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
 import {dragonPose,dragonVertex,dragonFlight,koiSwimSway,koiTailYaw,chooseDragonIndex} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
@@ -14,38 +17,39 @@ export function buildCascade(parent,x,z,quality,stone){
  let seed=7301;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const rockGeo=weatheredStoneGeometry(3,2);
  const rock=(px,py,pz,sx,sy,sz)=>{const m=new T.Mesh(rockGeo,stone);m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.rotation.y=rnd()*6.28;m.castShadow=true;m.receiveShadow=true;group.add(m)};
- const tiers=[{x:x-1.10,y:1.86,z:z-.08,w:2.05,drop:.57,run:.62},{x:x-.48,y:1.29,z:z,w:1.85,drop:.56,run:.58},{x:x+.10,y:.73,z:z+.03,w:1.65,drop:.78,run:.64}];
+ const tiers=cascadeTiers(x,z);const cliff=buildCascadeCliff(group,x,z,tiers,quality);
  // Spillway shelves follow the same longitudinal profile as the water ribbons.
- const shelfMat=stone.clone();shelfMat.roughness=.48;shelfMat.side=T.DoubleSide;shelfMat.color.multiplyScalar(.78);
+ const shelfMat=photoMaterial(new T.MeshStandardMaterial({color:0x788277,roughness:.48,side:T.DoubleSide}),'rock',1,1,{wet:true,tint:0x89938c});
  for(const t of tiers){
   // Continuous curved bed follows the ribbon profile, with a small clearance.
   const vertices=[],indices=[],uv=[],rows=16,cols=12;
   for(let j=0;j<=rows;j++){const v=j/rows;
    for(let k=0;k<=cols;k++){const u=k/cols;
-    vertices.push(t.x+t.run*(.72*v+.28*v*v),t.y-t.drop*(.30*v+.70*v*v)-.035-.012*Math.sin(u*19+v*11),t.z+(u-.5)*t.w*(.90+.10*v));uv.push(u,v);
+    const point=cascadePoint(t,u,v);point[1]-=.055+.009*Math.sin(u*19+v*11);vertices.push(...point);uv.push(u,v);
    }
   }
   for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){const a=j*(cols+1)+k,b=a+cols+1;indices.push(a,a+1,b,a+1,b+1,b);}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
   const shelf=new T.Mesh(geo,shelfMat);shelf.receiveShadow=true;shelf.castShadow=true;group.add(shelf);
  }
- for(const t of tiers){rock(t.x-.22,t.y-.35,t.z,.66,.46,t.w*.5);rock(t.x+.30,t.y-t.drop-.26,t.z,.54,.35,t.w*.47);for(const side of [-1,1])rock(t.x-.11,t.y-.22,t.z+side*t.w*.57,.55+rnd()*.18,.4+rnd()*.18,.38+rnd()*.22)}
- // Continuous stone embankment behind each spillway; submerged toe connects to pond bed.
- const wetStone=stone.clone();wetStone.color.multiplyScalar(.68);wetStone.roughness=.42;
- for(let j=0;j<8;j++){const yy=.14+j*.215;const xx=x-1.42+j*.018;const m=new T.Mesh(rockGeo,wetStone);m.position.set(xx+.16*Math.sin(j*2.39996),yy,z+.16*Math.cos(j*2.39996));m.scale.set(.82+.13*Math.sin(j*1.8),.34+.08*Math.cos(j*2.4),1.20-j*.025+.11*Math.sin(j*3.1));m.rotation.set(.10*Math.sin(j*2.1),.28*Math.sin(j*2.7),.09*Math.cos(j*1.9));m.castShadow=true;m.receiveShadow=true;group.add(m);}
- for(let j=0;j<4;j++){const m=new T.Mesh(rockGeo,wetStone);m.position.set(x+.31+j*.18,-.28,z+(j%2?-.40:.40));m.scale.set(.42,.24,.48);m.receiveShadow=true;group.add(m);}
+ // Only irregular side boulders and submerged toe stones remain; the cliff
+ // itself is no longer a stack of intersecting oval rocks.
+ for(const t of tiers)for(const side of [-1,1])rock(t.x-.19,t.y-.23,t.z+side*(t.w*.60+.10),.40+rnd()*.18,.29+rnd()*.16,.30+rnd()*.18);
+ for(let j=0;j<4;j++)rock(x+.31+j*.18,-.34,z+(j%2?-.63:.63),.40,.19,.30);
  const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xcbe5e0,roughness:.26,metalness:0,transparent:true,opacity:.56,side:T.DoubleSide,depthWrite:false});
  waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV; uniform float flowTime; attribute vec2 cascadeUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-flowUV=uv;
-float u=cascadeUV.x,v=cascadeUV.y,edge=sin(uv.x*3.14159265);
+flowUV=cascadeUV;
+float u=cascadeUV.x,v=cascadeUV.y,edge=sin(u*3.14159265);
 transformed.x+=.025*sin(u*28.+v*9.-flowTime*3.)*edge;
 transformed.y+=.012*sin(u*34.+v*14.-flowTime*8.)*edge*sin(3.14159265*v);
 transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='varying vec2 flowUV; uniform float flowTime;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float f=sin(flowUV.x*116.0+sin(flowUV.y*14.0-flowTime*8.0)*1.5);
- float detail=sin(flowUV.x*233.0+flowUV.y*19.0-flowTime*16.0);
- float streak=smoothstep(.28,.95,f*.72+detail*.28);
- diffuseColor.rgb=mix(diffuseColor.rgb*.70,vec3(.94,.97,.99),streak*.62);
- diffuseColor.a*=.68+.32*streak;`)};
+ float f=sin(flowUV.x*96.0+sin(flowUV.y*17.0-flowTime*8.0)*1.7);
+ float detail=sin(flowUV.x*217.0+flowUV.y*23.0-flowTime*16.0);
+ float surge=.5+.5*sin(flowUV.y*18.-flowTime*9.+sin(flowUV.x*23.)*2.);
+ float streak=smoothstep(.38,.96,f*.65+detail*.35)*(.35+.65*surge);
+ float impact=smoothstep(.72,1.,flowUV.y)*(.5+.5*sin(flowUV.x*79.-flowTime*7.));
+ diffuseColor.rgb=mix(diffuseColor.rgb*.76,vec3(.94,.97,.99),clamp(streak*.55+impact*.35,0.,1.));
+ diffuseColor.a*=.62+.38*max(streak,impact);`)};
  // Wet, moss-covered irregular rocks flank the cascade without changing its flow corridor.
  const mossGeo=new T.IcosahedronGeometry(1,1);
  const mossMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
@@ -62,7 +66,12 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
  }
  moss.instanceMatrix.needsUpdate=true;moss.instanceColor.needsUpdate=true;moss.receiveShadow=true;group.add(moss);
  // Build the curved cascade bed once. Small flowing displacements run on the GPU.
- const surfaces=[];for(const t of tiers){for(let lane=0;lane<5;lane++){const g=new T.PlaneGeometry(1,1,quality==='Low'?5:9,quality==='High'?24:15),a=g.attributes.position,uv=g.attributes.uv,flow=new Float32Array(a.count*2);for(let i=0;i<a.count;i++){const u=(lane+.015+uv.getX(i)*.97)/5,v=1-uv.getY(i);flow[i*2]=u;flow[i*2+1]=v;a.setXYZ(i,t.x+t.run*(.72*v+.28*v*v),t.y-t.drop*(.30*v+.70*v*v),t.z+(u-.5)*t.w*(.90+.10*v));}g.setAttribute('cascadeUV',new T.BufferAttribute(flow,2));a.needsUpdate=true;g.computeVertexNormals();const mesh=new T.Mesh(g,waterMat);mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh)}}
+ const surfaces=[];for(const t of tiers){
+  const g=new T.PlaneGeometry(1,1,quality==='Low'?18:quality==='High'?56:36,quality==='High'?48:24),a=g.attributes.position,uv=g.attributes.uv,flow=new Float32Array(a.count*2);
+  for(let i=0;i<a.count;i++){const u=uv.getX(i),v=1-uv.getY(i);flow[i*2]=u;flow[i*2+1]=v;a.setXYZ(i,...cascadePoint(t,u,v));}
+  g.setAttribute('cascadeUV',new T.BufferAttribute(flow,2));a.needsUpdate=true;g.computeVertexNormals();
+  const mesh=new T.Mesh(g,waterMat);mesh.name='Connected cascade water sheet';mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh);
+ }
  const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foam=new T.Points(foamGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(45./max(1.,-mv.z),1.5,7.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.88,.96,.93,.65*(1.-smoothstep(.35,1.,r)));}'}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
  const mistCount=Math.ceil(count*.55),mistPositions=new Float32Array(mistCount*3),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);// Soft surface foam islands, advected away from the lowest cascade.
  const foamCanvasSize=64,foamPixels=new Uint8Array(foamCanvasSize*foamCanvasSize*4);
@@ -76,7 +85,7 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
  mistSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.23+.18*q))%1;mistPositions[i*3]=x+.74+f*(.25+.55*v);mistPositions[i*3+1]=-.015+Math.sin(f*Math.PI*.8)*(.18+.52*q);mistPositions[i*3+2]=z+(w-.5)*(1.1+f*.9)});mistGeo.attributes.position.needsUpdate=true;
  patchSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.16+.12*q))%1;dummy.position.set(x+.77+f*(.55+.35*q),-.043,z+(v-.5)*(.72+f*.55)+.06*Math.sin(t*1.4+i));dummy.rotation.set(-Math.PI/2,0,w*6.283+t*.18);const size=(.06+.15*w)*Math.sin(Math.PI*f);dummy.scale.set(size*(1.2+f),size*.65,1);dummy.updateMatrix();patches.setMatrixAt(i,dummy.matrix)});patches.instanceMatrix.needsUpdate=true;
  rings.forEach((m,i)=>{const f=(t*.32+i*.25)%1;m.scale.setScalar(.17+f*1.5);m.material.opacity=.14*(1-f)*(1-f)})}
- update(0);return {group,update,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose()}};
+ update(0);return {group,update,cliff,sheetCount:surfaces.length,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose()}};
 }
 
 /** Eight original procedural koi; replaces (not supplements) the integration's legacy fish.
