@@ -31,5 +31,5 @@ export function createSkyExplorer({scene,renderer,controls,view,invalidate}){
  function render(sky,eventSky){const states=scene.children.map(o=>[o,o.visible]),shadows=renderer.shadowMap.enabled;catalog.center(camera);try{renderer.shadowMap.enabled=false;for(const [o,visible] of states)o.visible=o===sky||((o===eventSky||o===catalog.host)&&visible);renderer.render(scene,camera)}finally{renderer.shadowMap.enabled=shadows;for(const [o,visible] of states)o.visible=visible}}
  function resize(w,h){camera.aspect=Math.max(1,w)/Math.max(1,h);camera.updateProjectionMatrix()}
  function dispose(){catalog.dispose();for(const [name,fn] of events)canvas.removeEventListener(name,fn);pointers.clear()}
- update();return {get active(){return active},close:()=>setOpen(false),render,resize,setCelestial,dispose};
+ update();return {get active(){return active},close:()=>setOpen(false),focus(target){if(!target)return;setOpen(true);update(target.az,target.alt,42);},render,resize,setCelestial,dispose};
 }

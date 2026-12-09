@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {celestialEffectPosition} from '../public/3d-lab/celestial-effect-state.js';
+test('celestial camera target follows visible body and otherwise explicit artistic preview',()=>{const state={solar:{az:160,alt:60},lunar:{az:290,alt:-15},sunVisible:true,moonVisible:false};assert.deepEqual(celestialEffectPosition('solar',state),{az:160,alt:60,simulation:false});assert.deepEqual(celestialEffectPosition('lunar',state),{az:0,alt:38,simulation:true});assert.equal(celestialEffectPosition('lotus',state),null)});

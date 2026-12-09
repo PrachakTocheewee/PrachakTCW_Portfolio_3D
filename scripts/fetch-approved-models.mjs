@@ -1,6 +1,7 @@
 import {mkdir,writeFile,readFile,rm,rename} from 'node:fs/promises';
 import {resolve,dirname,relative,basename,sep} from 'node:path';
 import {createHash} from 'node:crypto';
+import {selectPbrJpg,isJpeg,pbrFallbackUrl} from './pbr-map-selection.mjs';
 const ids=['dandelion_01','fern_02','rock_moss_set_01','periwinkle_plant'];
 const root=resolve('public/3d-lab/approved-assets');
 const agent='PrachakTCW-Portfolio3D/1.0 (approved-asset-review)';
@@ -23,6 +24,7 @@ async function download(info,path){
  const response=await request(info.url),bytes=Buffer.from(await response.arrayBuffer());
  if(info.size!==undefined&&Number(info.size)!==bytes.length)throw Error('Size mismatch');
  if(info.md5&&createHash('md5').update(bytes).digest('hex')!==info.md5.toLowerCase())throw Error('MD5 mismatch');
+ if(path.endsWith('.jpg')&&!isJpeg(bytes))throw Error('Invalid JPEG payload');
  total+=bytes.length;if(total>75*1024*1024)throw Error('75 MiB asset-pack budget exceeded');
  await mkdir(dirname(path),{recursive:true});await writeFile(path,bytes);
 }
@@ -58,9 +60,9 @@ for(const [kind,id] of Object.entries(materials)){
   const files=await(await request('https://api.polyhaven.com/files/'+id)).json();
   await rm(stage,{recursive:true,force:true});await mkdir(stage,{recursive:true});
   for(const channel of ['diff','nor_gl','rough']){
-   const file=files[channel]?.['1k']?.jpg;
-   if(!file)throw Error('Missing 1k JPG '+channel);
-   await download(file,resolve(stage,channel+'.jpg'));
+   const file=selectPbrJpg(files,channel);
+   if(!file)console.log('PBR API keys',id,Object.keys(files).join(','),'fallback',channel);
+   await download(file||{url:pbrFallbackUrl(id,channel)},resolve(stage,channel+'.jpg'));
   }
   await rm(target,{recursive:true,force:true});await rename(stage,target);
   materialManifest.materials[kind]={id,source:'https://polyhaven.com/a/'+id,channels:['diff','nor_gl','rough']};
@@ -69,3 +71,4 @@ for(const [kind,id] of Object.entries(materials)){
 }
 await mkdir(pbrRoot,{recursive:true});await writeFile(resolve(pbrRoot,'manifest.json'),JSON.stringify(materialManifest,null,2)+'\n');
 console.log('Verified PBR materials',Object.keys(materialManifest.materials).length+'/4');
+ if(Object.keys(materialManifest.materials).length!==4)console.warn('PBR review incomplete; inspect individual material fallback diagnostics.');

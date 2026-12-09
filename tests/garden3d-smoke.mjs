@@ -111,10 +111,10 @@ try{
    await page.locator('#garden-season').selectOption('auto');
    await page.locator('#clock-date').fill('2026-12-25');await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
    await capture('day-garden');
-   await page.locator('#event-kind').selectOption('solar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'solar');await capture('solar-halo');await page.locator('#event-stop').click();
+   await page.locator('#event-kind').selectOption('solar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'solar');await page.locator('#event-sky-focus').click();assert.equal(await view.getAttribute('data-sky-explorer'),'on');await capture('solar-halo');await page.locator('#event-stop').click();await page.locator('#sky-toggle').click();
    await page.locator('#clock-time').fill('00:00');await page.locator('#clock-preview').click();
    await capture('night-garden');
-   await page.locator('#event-kind').selectOption('lunar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lunar');await capture('lunar-eclipse');await page.locator('#event-stop').click();
+   await page.locator('#event-kind').selectOption('lunar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lunar');await page.locator('#event-sky-focus').click();assert.equal(await view.getAttribute('data-sky-explorer'),'on');await capture('lunar-eclipse');await page.locator('#event-stop').click();await page.locator('#sky-toggle').click();
    await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
    await page.locator('#event-kind').selectOption('lotus');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'lotus');await page.locator('#event-stop').click();assert.equal(await view.getAttribute('data-event'),'idle');
    await page.locator('#event-kind').selectOption('finaleday');await page.locator('#finale-minute').selectOption('20');await page.locator('#event-preview').click();assert.ok((await page.locator('#finale-chapter').innerText()).includes('20-minute finale'));await page.locator('#event-stop').click();assert.equal(await page.locator('#finale-detail').isVisible(),false);

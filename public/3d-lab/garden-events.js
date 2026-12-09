@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {finaleState,eventParticle} from './finale-state.js';
+import {celestialEffectPosition} from './celestial-effect-state.js';
 // Lightweight original procedural effects; no remote assets or extra renderer.
 export function createGardenEvents(scene){
  const group=new T.Group(),skyGroup=new T.Group();group.name='Garden events';skyGroup.name='Celestial events';scene.add(group,skyGroup);
@@ -29,12 +30,11 @@ export function createGardenEvents(scene){
   head.visible=comet.visible=false;lights.visible=false;
   if(kind==='solar'||kind==='lunar'){
    // Artistic simulation, aligned with the current visible celestial body when available.
-   const lunar=kind==='lunar',d=lunar?celestial?.lunar:celestial?.solar;
-   const useCurrent=d&&d.alt>=0&&(lunar?celestial.moonVisible:celestial.sunVisible);
-   const az=(useCurrent?d.az:0)*Math.PI/180,alt=(useCurrent?d.alt:38)*Math.PI/180;
+   const lunar=kind==='lunar',target=celestialEffectPosition(kind,celestial);
+   const az=target.az*Math.PI/180,alt=target.alt*Math.PI/180;
    const v=new T.Vector3(Math.cos(alt)*Math.sin(az),Math.sin(alt),-Math.cos(alt)*Math.cos(az));
-   skyGroup.visible=true;halo.visible=true;halo.position.copy(v).multiplyScalar(48);halo.lookAt(0,0,0);halo.scale.setScalar(lunar?.82:4.5);haloMat.color.set(lunar?0xe8b09a:0xffdc88);haloMat.opacity=fade*.8;
-   if(lunar){eclipse.visible=true;eclipse.position.copy(v).multiplyScalar(47.8);eclipse.lookAt(0,0,0);eclipse.scale.setScalar(.72);eclipseMat.opacity=.88*fade;}return;
+   skyGroup.visible=true;halo.visible=true;halo.position.copy(v).multiplyScalar(48);halo.position.y+=2;halo.lookAt(0,2,0);halo.scale.setScalar(lunar?.82:4.5);haloMat.color.set(lunar?0xe8b09a:0xffdc88);haloMat.opacity=fade*.8;
+   if(lunar){eclipse.visible=true;eclipse.position.copy(v).multiplyScalar(47.8);eclipse.position.y+=2;eclipse.lookAt(0,2,0);eclipse.scale.setScalar(.72);eclipseMat.opacity=.88*fade;}return;
   }
   if(kind==='lotus'){group.visible=true;lotus.visible=true;lotus.position.set(pond[0]+pond[2]*.48,-.035,pond[1]+pond[3]*.36);lotus.scale.setScalar(.8+fade*.55);for(const {pivot,m,ring} of petals){m.rotation.x=-.1-(1-Math.min(1,u*3))*(1.2-ring*.15);pivot.position.y=ring*.06}return}
   if(kind==='comet'||kind==='meteors'){
