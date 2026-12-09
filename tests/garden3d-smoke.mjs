@@ -42,6 +42,7 @@ try{
    assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
    assert.equal(await view.getAttribute('data-koi-count'),'8');
+   assert.ok(Number(await view.getAttribute('data-foliage-batches'))>=3);
    await page.locator('#clock-date').fill('2026-12-25');
    await page.locator('#clock-time').fill('12:00');
    await page.locator('#clock-preview').click();

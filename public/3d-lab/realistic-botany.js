@@ -128,7 +128,7 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
   });
   if(joints.length)batch(root,new T.SphereGeometry(1,8,6),bark,joints).castShadow=true;
  }
- const leaves=batch(crown,geo,leafMat,foliage);leaves.castShadow=quality!=='Low';
+ const leaves=batch(crown,geo,leafMat,foliage);leaves.userData.seasonFoliage=kind;leaves.castShadow=quality!=='Low';
  // Distance LOD keeps the same crown silhouette by sampling across every branch,
  // not by truncating the original branch-ordered instance array.
  const ordered=foliage.filter((_,i)=>i%4===0).concat(foliage.filter((_,i)=>i%4===2),foliage.filter((_,i)=>i%2===1));

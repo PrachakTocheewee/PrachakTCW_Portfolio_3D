@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {applySeasonFoliage} from './season-foliage.js';
 import {renderPixelRatio,withExistingShadows} from './water-render-budget.js';
 import {createGardenAudio} from './garden-audio.js';
 import {specialDate} from './garden-extras-state.js';
@@ -118,7 +119,7 @@ for(let i=0;i<23;i++){const z=13-i*.37,x=(style==='meadow'?-5:0)+Math.sin(i*.33)
 }if(c.bridge)bridge(p);for(const x of [-2.3,2.3])lantern(x,p[1]+p[3]+2);if(style==='moon'){for(let i=0;i<5;i++)rock(-3+i*.4,0,-.7, .65,stone)}
 const wx=p[0]-p[2]+.4,wz=p[1]-.2;for(let i=0;i<(real?0:11);i++)rock(wx-.9+(rnd()-.5)*1.2,.15+i*.19,wz+(rnd()-.5)*1.6,.65+rnd()*.4,stone);
 if(real)fallUpdate=buildCascade(world,wx,wz,quality,stone).update;const dropMat=new T.MeshStandardMaterial({color:0xbde5e4,transparent:true,opacity:.65,roughness:.2});for(let i=0;i<(real?0:24);i++){const o=mesh(new T.SphereGeometry(.055,6,5),dropMat,world,wx,0,wz,.8,3,.8);o.castShadow=false;drops.push({o,phase:rnd(),x:wx+(rnd()-.5)*.75,z:wz+(rnd()-.5)*.65})}
-if(real){try{koiSchool=buildKoiSchool(world,p,quality)}catch(error){console.warn('Koi school fallback',error);for(let i=0;i<6;i++)makeFish(p,i)}}else for(let i=0;i<6;i++)makeFish(p,i);if(real)wildlife=buildWoodlandLife(world,p,quality);view.dataset.koiCount=String(koiSchool?.count||fish.length);syncDragonControl();
+if(real){try{koiSchool=buildKoiSchool(world,p,quality)}catch(error){console.warn('Koi school fallback',error);for(let i=0;i<6;i++)makeFish(p,i)}}else for(let i=0;i<6;i++)makeFish(p,i);if(real){wildlife=buildWoodlandLife(world,p,quality);wildlife.setPaused(!playing);}view.dataset.foliageBatches=String(applySeasonFoliage(world,activeSeason));view.dataset.koiCount=String(koiSchool?.count||fish.length);syncDragonControl();
 if(real){for(const [x,z] of [[-9,-8],[9,-8],[-9,7],[9,7]])contactPoints.push({x,y:0,z,rx:.8,rz:.66});for(const x of [-2.3,2.3])contactPoints.push({x,y:0,z:p[1]+p[3]+2,rx:.48,rz:.48});lighting?.setContacts(contactPoints);lighting?.setCanopyOpenings([{x:-8,y:5.6,z:-6.2,length:5.2,width:.65},{x:8.3,y:5.1,z:-5.8,length:4.8,width:.52},{x:-8.4,y:4.7,z:6.1,length:4.2,width:.46},{x:8.6,y:5.4,z:6.7,length:4.8,width:.6}]);}else{lighting?.setContacts([]);lighting?.setCanopyOpenings([]);}
 const modelOwner=world;view.dataset.models='fallback';if(real&&quality!=='Low'){addApprovedModels(modelOwner,{pond:p,pathClear,quality,isCurrent:()=>world===modelOwner&&!!modelOwner.parent&&!disposedEnvironment}).then(result=>{if(world===modelOwner&&modelOwner.parent){view.dataset.models=result.loaded+'/'+result.requested;invalidate();}}).catch(e=>console.warn('Approved models fallback',e));}
 photoReady().then(r=>{if(world===modelOwner){view.dataset.pbr=r.loaded+'/'+r.requested;invalidate();}});updateMotion();applyLight();status.textContent=configs[style].name+' · live WebGL';}
@@ -140,7 +141,7 @@ function tickGardenClock(){
  const date=clockMode==='preview'&&previewDate?previewDate:new Date(),p=clockParts(date),state=skyState(date,lightOverride);
  $('clock-display').textContent=p.day+'/'+p.month+'/'+p.year+' '+p.hour+':'+p.minute+':'+p.second+' ICT · '+(clockMode==='auto'?'Live':'Preview')+(state.manual?' · Manual light':'');
  setGardenNight(state.night);
- const nextSeason=seasonFor(date,seasonMode);if(nextSeason!==activeSeason||view.dataset.season!==nextSeason){activeSeason=nextSeason;view.dataset.season=nextSeason;seasonParticles.setSeason(nextSeason);invalidate();}
+ const nextSeason=seasonFor(date,seasonMode);if(nextSeason!==activeSeason||view.dataset.season!==nextSeason){activeSeason=nextSeason;view.dataset.season=nextSeason;seasonParticles.setSeason(nextSeason);view.dataset.foliageBatches=String(applySeasonFoliage(world,nextSeason));invalidate();}
  $('season-display').textContent=seasonOptions[nextSeason].label+' · '+seasonOptions[nextSeason].description;
  audio.setEnvironment(activeSeason,night,playing);const special=specialDate(date);const liveSpecial=clockMode==='auto'&&lightOverride===null;if(special&&liveSpecial)journal.discover(special);const msg=special?(special==='birthday'?'Happy birthday · Garden of wishes':'Happy garden anniversary')+(liveSpecial?'':' · Calendar preview'):'';if($('special-date').textContent!==msg)$('special-date').textContent=msg;
  const solar=direction(state.solar),lunar=direction(state.lunar);
@@ -185,6 +186,7 @@ renderer.setAnimationLoop(now=>{
  if(!skyExplorer.active)controls.update();
  if(!renderBudget.consume({playing,visible:true}))return;
  if(playing){elapsed+=dt;updateMotion()}
+ if(!skyExplorer.active){for(const {o} of crowns)o.userData.updateLOD?.(camera);}
  if(skyExplorer.active)skyExplorer.render(lighting?.sky||skyMesh,gardenEvents.skyGroup);else renderer.render(scene,camera);frames++;renderedFrames++;
  view.dataset.renderFrames=String(renderedFrames);
  const detail=(view.dataset.pbr?' · PBR '+view.dataset.pbr:'')+(view.dataset.hdri==='on'&&!night?' · HDRI':'')+' · Models '+view.dataset.models;
