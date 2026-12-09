@@ -38,9 +38,9 @@ try{
    await view.locator('canvas').evaluate(c=>c.dispatchEvent(new Event('garden-review-frame')));
    await page.waitForFunction(n=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>n,before,{timeout:120000});
    const stats=JSON.parse(await view.getAttribute('data-render-stats')||'{}');
-   assert.ok(stats.calls>0&&stats.geometries>0&&stats.width>0&&stats.height>0,'Missing render counters');
+   assert.ok(stats.calls>0&&stats.geometries>0&&stats.width>0&&stats.height>0,'Missing render counters');assert.equal(stats.scope,'all render passes per frame');assert.ok(Number.isFinite(stats.renderSubmitMs)&&stats.renderSubmitMs>=0);
    await view.screenshot({path:resolve(reviewDir,width+'x'+height+'-'+name+'.png'),timeout:120000,animations:'disabled'});
-   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),pbr:await view.getAttribute('data-pbr'),stats});
+   captures.push({name,quality:await page.locator('#quality').inputValue(),event:await view.getAttribute('data-event'),pbr:await view.getAttribute('data-pbr'),pondSurface:await view.getAttribute('data-pond-surface'),stats});
   }
   const errors=[];page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('3D runtime',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error'){if(browserErrors.length<50)browserErrors.push(m.text());console.error('Browser console:',m.text())}});page.on('crash',()=>{browserErrors.push('Page crashed');console.error('3D browser page crashed '+width+'x'+height)});
   try{
@@ -111,7 +111,7 @@ try{
    for(const season of ['spring','summer','rain','autumn','winter']){await page.locator('#garden-season').selectOption(season);assert.equal(await view.getAttribute('data-season'),season);}
    await page.locator('#garden-season').selectOption('auto');
    await page.locator('#clock-date').fill('2026-12-25');await page.locator('#clock-time').fill('12:00');await page.locator('#clock-preview').click();
-   phase='visual captures';await capture('day-garden');
+   phase='visual captures';await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.pondSurface==='enhanced',{},{timeout:120000});await capture('day-garden');
    await page.locator('#camera-view').selectOption('bridge');await capture('timber-bridge');await page.locator('#camera-view').selectOption('maple');await capture('maple');await page.locator('#camera-view').selectOption('ginkgo');await capture('ginkgo');await page.locator('#camera-view').selectOption('path');await capture('flower-path');await page.locator('#reset').click();
    await page.locator('#event-kind').selectOption('solar');await page.locator('#event-preview').click();assert.equal(await view.getAttribute('data-event'),'solar');await page.locator('#event-sky-focus').click();assert.equal(await view.getAttribute('data-sky-explorer'),'on');await capture('solar-halo');await page.locator('#event-stop').click();await page.locator('#sky-toggle').click();
    await page.locator('#clock-time').fill('00:00');await page.locator('#clock-preview').click();
