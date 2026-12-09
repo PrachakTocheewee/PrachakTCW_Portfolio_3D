@@ -42,6 +42,7 @@ try{
    await page.waitForFunction(()=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>0,{},{timeout:120000});
    assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
+   assert.ok(await page.locator('#replay-20').isDisabled());assert.ok(await page.locator('#replay-40').isDisabled());assert.ok(await page.locator('#replay-60').isDisabled());
    assert.equal(await view.getAttribute('data-koi-count'),'8');
    assert.ok(Number(await view.getAttribute('data-foliage-batches'))>=3);
    assert.equal(await page.locator('#quality').inputValue(),'Medium');
@@ -77,8 +78,8 @@ try{
    await page.locator('#clock-auto').click();
    assert.equal(await page.locator('#clock-auto').getAttribute('aria-pressed'),'true');
    await page.locator('#camera-view').selectOption('pond');
-   assert.ok((await page.locator('#journal-count').innerText()).startsWith('2 /')||(await page.locator('#journal-count').innerText()).startsWith('1 /'));
-   const savedJournal=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-3d-journal-v1')||'[]'));assert.ok(savedJournal.some(x=>x.id==='pond'));
+   assert.ok(Number((await page.locator('#journal-count').innerText()).split('/')[0].trim())>=1);
+   const savedJournal=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-3d-journal-v1')||'[]'));assert.ok(savedJournal.some(x=>x.id==='pond'));assert.equal(Number((await page.locator('#journal-count').innerText()).split('/')[0].trim()),savedJournal.length);
    await page.locator('#reset').click();
    assert.equal(await page.locator('#camera-view').inputValue(),'garden');
    if(hasAssets){

@@ -25,6 +25,7 @@ export function createEventSchedule(){
  }
  function snapshot(){return {elapsed,active:preview?{...preview}:active?{...active}:null,queued:queue.length};}
  function show(kind,minute=60){if(!Object.hasOwn(names,kind))return false;preview={kind,minute:kind.startsWith('finale')&&[20,40,60].includes(minute)?minute:null,duration:kind.startsWith('finale')?25:18,age:0,preview:true};return true}
+ function replay(kind,minute){if(!['finaleday','finalenight'].includes(kind)||!milestones.has(minute))return false;preview={kind,minute,duration:300,age:0,preview:true,replay:true};return true}
  function stop(){if(preview)preview=null;else active=null;}
- return {tick,snapshot,show,stop};
+ return {tick,snapshot,show,replay,stop};
 }

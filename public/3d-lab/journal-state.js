@@ -22,5 +22,5 @@ export function createJournal(storage){
   return changed;
  }
  function label(id){return discoveries[id]||names[id.slice(6)]||(id.startsWith('finale:')?'Finale · '+id.slice(7)+' minutes':id)}
- return {unlock,event,label,read:()=>rows.map(x=>({...x})),get persistent(){return persistent}};
+ return {unlock,event,label,has:id=>rows.some(x=>x.id===id),canReplay:minute=>[20,40,60].includes(minute)&&rows.some(x=>x.id==='finale:'+minute),read:()=>rows.map(x=>({...x})),get persistent(){return persistent}};
 }
