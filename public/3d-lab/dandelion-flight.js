@@ -1,9 +1,10 @@
-// Each seed drifts away from a planted seed head on a deterministic breeze.
+// Deterministic seed flight; t is active simulation time in seconds.
 export function dandelionFlight(t,index){
  const phase=((Math.max(0,t)*.095+index*.61803398875)%1+1)%1;
- const distance=phase*phase*3.4;
- return {x:distance+.14*Math.sin(phase*12+index)*phase,
- y:.12*Math.sin(phase*Math.PI)+1.7*phase-.85*phase*phase,
- z:.65*Math.sin(phase*4.5+index*.9)*phase,
- alpha:Math.min(1,phase*18,(1-phase)*8),roll:Math.sin(phase*9+index)*.45};
+ const p=phase, gust=Math.sin(p*9+index*.73), eddy=Math.sin(p*17+index*1.7);
+ const distance=p*p*3.4;
+ return {x:distance+.14*Math.sin(p*12+index)*p+.22*p*p*gust,
+ y:.12*Math.sin(p*Math.PI)+1.7*p-.85*p*p+.10*p*Math.sin(p*14+index),
+ z:.65*Math.sin(p*4.5+index*.9)*p+.12*p*eddy,
+ alpha:Math.min(1,p*18,(1-p)*8),roll:Math.sin(p*9+index)*.45+.12*eddy*p};
 }
