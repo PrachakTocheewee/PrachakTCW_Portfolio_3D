@@ -77,7 +77,8 @@ export function buildWoodlandLife(parent,p,quality){
  const owlPerch=perches.length?perches[Math.floor(perches.length*.64)]:null;
   let frozenTime=0,paused=false;
   function update(t,night){
-  if(!Number.isFinite(t))t=frozenTime;if(paused)t=frozenTime;else frozenTime=t;drift.update(t,night);
+  if(paused)return; // No transforms, particle uploads or drift work while suspended.
+  if(!Number.isFinite(t))t=frozenTime;else frozenTime=t;drift.update(t,night);
   birds.forEach(({g,wings,phase},i)=>{g.visible=!night;if(night)return;const a=t*.13+phase,x=Math.cos(a)*(11+i*.6),z=Math.sin(a)*(9+i*.4);g.position.set(x,5.8+i*.21+Math.sin(a*2)*.62,z);g.rotation.y=-Math.atan2(Math.cos(a)*(9+i*.4),-Math.sin(a)*(11+i*.6));const flap=.5+.5*Math.sin(t*.62+phase);wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=sign*Math.sin(t*12+phase)*.75*flap;tip.rotation.x=sign*Math.sin(t*12+phase-.7)*.36*flap});g.rotation.z=Math.sin(a*2)*.07;g.rotation.x=.12*Math.sin(a);
    if(perches.length&&i%3===0){const perch=perches[(i*17)%perches.length],cycle=(t+phase*3)%38,blend=cycle<8?0:cycle<14?smooth((cycle-8)/6):cycle<28?1:cycle<34?1-smooth((cycle-28)/6):0;const fly=g.position.clone();fly.y=T.MathUtils.lerp(fly.y,Math.max(fly.y,perch.y+1.4),blend);g.position.copy(fly).lerp(perch,blend);g.position.y+=Math.sin(blend*Math.PI)*.65;g.rotation.z*=1-blend;g.rotation.x*=1-blend;const heading=phase;g.rotation.y+=Math.atan2(Math.sin(heading-g.rotation.y),Math.cos(heading-g.rotation.y))*blend;wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=T.MathUtils.lerp(pivot.rotation.x,sign*1.38,blend);tip.rotation.x*=1-blend;});}
   });
