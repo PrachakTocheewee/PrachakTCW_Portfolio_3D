@@ -77,7 +77,23 @@ export function buildGardenBorders(parent,p,quality,stone){
    }
   }
  }
- const shrubGeo=new T.BufferGeometry();shrubGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.35,.30,0,-.38,.62,0,0,1,-.12,.38,.62,0,.35,.30,0,0,.48,.12],3));shrubGeo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);shrubGeo.computeVertexNormals();
+ // Curved evergreen leaf with a continuous raised midrib and tapered outline.
+ const shrubGeo=new T.BufferGeometry();
+ function shrubLeafData(quality) {
+ const segments=quality==='High'?5:quality==='Medium'?4:3;
+ const positions=[0,0,0],indices=[];
+ for(let j=1;j<segments;j++){
+  const t=j/segments,w=.44*Math.pow(Math.sin(Math.PI*t),.8),z=-.16*t*t;
+  positions.push(-w,t,z,0,t,z+.10*Math.sin(Math.PI*t),w,t,z);
+  const b=1+(j-1)*3;
+  if(j===1)indices.push(0,b,b+1,0,b+1,b+2);
+  else {const a=b-3;indices.push(a,b,b+1,a,b+1,a+1,a+1,b+1,b+2,a+1,b+2,a+2);}
+ }
+ const tip=positions.length/3,b=tip-3;positions.push(0,1,-.16);indices.push(b,tip,b+1,b+1,tip,b+2);
+ return {positions,indices};
+ }
+ const shrubLeaf=shrubLeafData(quality);
+ shrubGeo.setAttribute('position',new T.Float32BufferAttribute(shrubLeaf.positions,3));shrubGeo.setIndex(shrubLeaf.indices);shrubGeo.computeVertexNormals();
  const foliageMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.84,side:T.DoubleSide});if(shrubLeaves.length){batch(group,shrubGeo,foliageMat,shrubLeaves).castShadow=quality!=='Low';batch(group,new T.CylinderGeometry(.5,1,1,5),plantMat,shrubBranches)}else shrubGeo.dispose();if(ferns.length)batch(group,fernGeo,foliageMat,ferns);else fernGeo.dispose();if(grasses.length)batch(group,blade,foliageMat,grasses);if(pappus.length)batch(group,new T.CylinderGeometry(.5,1,1,3),plantMat,pappus);
  // Curved petal geometry with a raised midrib, rather than ellipsoid beads.
  const petalGeo=new T.BufferGeometry();petalGeo.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,-.5,.09,-.75,.45,.12,-1,1,.26,-.55,1,.26,.55,.45,.12,1,-.5,.09,.75,0,.22,0],3));petalGeo.setIndex([0,1,7,1,2,7,2,3,7,3,4,7,4,5,7,5,6,7,6,0,7]);petalGeo.computeVertexNormals();
