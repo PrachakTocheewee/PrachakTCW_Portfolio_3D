@@ -169,7 +169,14 @@ export function buildKoiSchool(parent,p,quality){
    }
    attr.needsUpdate=true;geo.computeVertexNormals();
    for(const {o,rest:r} of attachments){const z=r.z+koiSwimSway(r.x,t,phase);if(pose)o.position.set(...dragonVertex(r.x,r.y,z,pose,t));else o.position.set(r.x,r.y,z)}
-   tail.rotation.y=koiTailYaw(t,phase);
+   // Align the tail fin with the deformed spine, including vertical emergence.
+   if(pose){
+    const x0=-.44,x1=-.43;
+    const a0=dragonVertex(x0,0,koiSwimSway(x0,t,phase),pose,t);
+    const a1=dragonVertex(x1,0,koiSwimSway(x1,t,phase),pose,t);
+    const tangent=new T.Vector3(a1[0]-a0[0],a1[1]-a0[1],a1[2]-a0[2]).normalize();
+    tail.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),tangent);
+   }else{tail.rotation.set(0,koiTailYaw(t,phase),0);}
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
    if(pose)features.group.position.set(...dragonVertex(.38,.035,koiSwimSway(.38,t,phase),pose,t));
    features.update(t,pose?.details||0);appendages.update(t,encounter?.index===i?t-encounter.start:0,pose);
