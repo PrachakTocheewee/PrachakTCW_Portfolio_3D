@@ -16,8 +16,8 @@ try{
  let hasAssets=false;if(manifestResponse.ok){try{const manifest=await manifestResponse.json();hasAssets=Object.keys(manifest.assets??{}).length===4}catch{}}
  if(process.env.GITHUB_REF==='refs/heads/preview/approved-garden-models')assert.ok(hasAssets,'Expected all four downloaded model entries');
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- for(const [width,height] of [[1366,768],[390,844]]){
-  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,timezoneId:'Asia/Bangkok',reducedMotion:'reduce',hasTouch:width<700});
+ for(const [width,height] of [[1366,768],[390,844],[768,1024]]){
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,timezoneId:'Asia/Bangkok',reducedMotion:width===768?'no-preference':'reduce',hasTouch:width<=768});
   // CI resolves the identical pinned Three.js version from installed files.
   // This checks application behavior independent of public CDN connectivity.
   await context.route('https://cdn.jsdelivr.net/npm/three@0.180.0/**',async route=>{
@@ -62,7 +62,38 @@ try{
    assert.ok(canvas.w>0&&canvas.h>0,'Canvas has zero dimensions');
    assert.ok(canvas.w*canvas.h<=2800000,'Initial canvas exceeds pixel budget');
    await page.waitForFunction(()=>Number(document.querySelector('#viewport')?.dataset.renderFrames)>0,{},{timeout:120000});
+   const overlay=page.locator('#canvas-motion');
+   if(width===768){
+    phase='tablet live motion';
+    assert.equal(await page.locator('#motion').innerText(),'Pause','Normal motion must start playing');
+    assert.equal(await overlay.innerText(),'Pause motion');
+    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.motionState==='running');
+    const firstImage=await view.locator('canvas').screenshot({timeout:120000});
+    const firstTime=Number(await view.getAttribute('data-animation-time'));
+    await page.waitForFunction(t=>Number(document.querySelector('#viewport')?.dataset.animationTime)>t+.5,firstTime,{timeout:120000});
+    const secondImage=await view.locator('canvas').screenshot({timeout:120000});
+    assert.ok(!firstImage.equals(secondImage),'Rendered canvas pixels stayed identical while animation clock advanced');
+    await overlay.click();
+    assert.equal(await page.locator('#motion').innerText(),'Play');
+    await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.motionState==='paused');
+    const frozen=await view.getAttribute('data-animation-time');
+    await page.waitForTimeout(1000);
+    assert.equal(await view.getAttribute('data-animation-time'),frozen);
+    await capture('tablet-paused');
+    await overlay.click();
+    await page.waitForFunction(t=>Number(document.querySelector('#viewport')?.dataset.animationTime)>Number(t)+.2,frozen,{timeout:120000});
+    await capture('tablet-live');
+    assert.equal(await view.getAttribute('data-koi-count'),'8');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth<=2));
+    await host.getByRole('button',{name:'← Focus Mode',exact:true}).click();
+    await host.locator('iframe.garden3d-frame').waitFor({state:'detached'});
+    assert.equal(await host.locator('html').getAttribute('data-focus'),'on');
+    assert.deepEqual(errors,[]);
+    console.log('PASS tablet live pixel change, pause/resume and Focus return');
+    continue;
+   }
    assert.equal(await page.locator('#motion').innerText(),'Play','Reduced motion must start paused');
+   assert.equal(await overlay.innerText(),'Play motion');
    assert.equal(await page.locator('#audio-toggle').getAttribute('aria-pressed'),'false');
    assert.ok(await page.locator('#replay-20').isDisabled());assert.ok(await page.locator('#replay-40').isDisabled());assert.ok(await page.locator('#replay-60').isDisabled());
    assert.equal(await view.getAttribute('data-koi-count'),'8');
