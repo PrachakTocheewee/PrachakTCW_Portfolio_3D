@@ -12,9 +12,13 @@ export function dragonPose(seconds){
 export function dragonVertex(x,y,z,pose,time){
  const u=clamp((x+.44)/.87),a=1-u;
  // Tail follows the ascending head, with a longer travelling wave as the body grows.
- return [x-2.4*a*pose.stretch,y+1.85*(.05+.95*u*u)*pose.rise+
-  Math.sin(time*2.1-a*5.4)*a*.13*pose.stretch,
-  z+Math.sin(time*2.1+a*5.4)*a*a*.34*pose.stretch];
+ const wave=time*2.1-a*5.4;
+ // Keep the head stable while a travelling bend propagates down the elongated spine.
+ const bend=a*a*pose.stretch;
+ const taper=1-.32*pose.stretch*a;
+ return [x-2.4*a*pose.stretch+.09*bend*Math.cos(wave),
+  y*taper+1.85*(.05+.95*u*u)*pose.rise+Math.sin(wave)*bend*.23,
+  z*taper+Math.sin(wave+Math.PI/2)*bend*.48];
 }
 export function dragonFlight(pose,angle){
  return {x:Math.cos(angle)*12*pose.flight,y:15*pose.flight,z:Math.sin(angle)*12*pose.flight};
