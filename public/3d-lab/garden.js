@@ -148,9 +148,13 @@ clockBar.innerHTML='<button type="button" id="clock-auto" aria-pressed="true">Li
 const embeddedClock=document.documentElement.dataset.embedded==='true';
 const embeddedSky=embeddedClock ? document.querySelector('.sky-controls') : null;
 if(embeddedClock){
-  const followsView=embeddedSky && !view.contains(embeddedSky) &&
-    (view.compareDocumentPosition(embeddedSky)&Node.DOCUMENT_POSITION_FOLLOWING);
-  (followsView ? embeddedSky : view).after(clockBar);
+  const followsView=node=>node && node.parentNode===view.parentNode &&
+    (view.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING);
+  const primary=document.querySelector('.garden-primary-controls');
+  const anchors=[view,primary,embeddedSky].filter(node=>node===view||followsView(node));
+  const anchor=anchors.reduce((last,node)=>
+    last.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING ? node : last);
+  anchor.after(clockBar);
 } else view.before(clockBar);
 $('garden-season').value=seasonMode;
 $('garden-season').onchange=e=>{seasonMode=e.target.value;try{localStorage.setItem('garden3d-season',seasonMode)}catch{};tickGardenClock();};
