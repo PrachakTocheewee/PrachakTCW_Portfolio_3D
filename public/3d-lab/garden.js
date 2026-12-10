@@ -145,8 +145,13 @@ let clockMode='auto',previewDate=null,lightOverride=null;
 const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clockBar=document.createElement('div');clockBar.className='controls';clockBar.style.flexWrap='wrap';
 clockBar.innerHTML='<button type="button" id="clock-auto" aria-pressed="true">Live Bangkok time</button><label>Preview date <input id="clock-date" type="date"></label><label>Time (ICT) <input id="clock-time" type="time" step="60"></label><button type="button" id="clock-preview">Apply preview</button><output id="clock-display" aria-live="off"></output><label>Season <select id="garden-season"><option value="auto">Auto (Bangkok)</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="rain">Rainy</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label><output id="season-display"></output><output id="sky-position" aria-live="off"></output>';
-const embeddedSky=document.documentElement.dataset.embedded==='true' ? document.querySelector('.sky-controls') : null;
-if(embeddedSky) embeddedSky.after(clockBar); else view.before(clockBar);
+const embeddedClock=document.documentElement.dataset.embedded==='true';
+const embeddedSky=embeddedClock ? document.querySelector('.sky-controls') : null;
+if(embeddedClock){
+  const followsView=embeddedSky && !view.contains(embeddedSky) &&
+    (view.compareDocumentPosition(embeddedSky)&Node.DOCUMENT_POSITION_FOLLOWING);
+  (followsView ? embeddedSky : view).after(clockBar);
+} else view.before(clockBar);
 $('garden-season').value=seasonMode;
 $('garden-season').onchange=e=>{seasonMode=e.target.value;try{localStorage.setItem('garden3d-season',seasonMode)}catch{};tickGardenClock();};
 function clockParts(date){return Object.fromEntries(clockFormat.formatToParts(date).map(p=>[p.type,p.value]));}
