@@ -131,7 +131,7 @@ for(let i=0;i<23;i++){const z=13-i*.37,x=(style==='meadow'?-5:0)+Math.sin(i*.33)
 }if(c.bridge){if(real)buildTimberBridge(world,p,quality);else bridge(p);}for(const x of [-2.3,2.3])lantern(x,p[1]+p[3]+2);if(style==='moon'){for(let i=0;i<5;i++)rock(-3+i*.4,0,-.7, .65,stone)}
 const wx=p[0]-p[2]+.4,wz=p[1]-.2;for(let i=0;i<(real?0:11);i++)rock(wx-.9+(rnd()-.5)*1.2,.15+i*.19,wz+(rnd()-.5)*1.6,.65+rnd()*.4,stone);
 if(real){cascade=buildCascade(world,wx,wz,quality,stone);fallUpdate=cascade.update;view.dataset.cascadeSheets=String(cascade.sheetCount);view.dataset.cascadeCliff=String(!!cascade.cliff?.isMesh);}const dropMat=new T.MeshStandardMaterial({color:0xbde5e4,transparent:true,opacity:.65,roughness:.2});for(let i=0;i<(real?0:24);i++){const o=mesh(new T.SphereGeometry(.055,6,5),dropMat,world,wx,0,wz,.8,3,.8);o.castShadow=false;drops.push({o,phase:rnd(),x:wx+(rnd()-.5)*.75,z:wz+(rnd()-.5)*.65})}
-if(real){try{koiSchool=buildKoiSchool(world,p,quality)}catch(error){console.warn('Koi school fallback',error);for(let i=0;i<6;i++)makeFish(p,i)}}else for(let i=0;i<6;i++)makeFish(p,i);if(real){wildlife=buildWoodlandLife(world,p,quality);wildlife.setPaused(!playing);}view.dataset.dandelionSeeds=String(wildlife?.seedCount||0);view.dataset.foliageBatches=String(applySeasonFoliage(world,activeSeason));view.dataset.meadowBlades=String(world.getObjectByName('Natural meadow grass')?.count||0);view.dataset.edgeGrass=String(world.getObjectByName('Woodland transition grass')?.count||0);view.dataset.woodlandTrees=String(world.userData.woodlandTreeCount||0);view.dataset.woodlandUnderstory=String(world.getObjectByName('Layered woodland understory')?.count||0);let leafBatches=0,curvedTrees=0;world.traverse(o=>{if(o.isMesh&&o.material?.userData?.leafTransmission)leafBatches++;if(o.name==='Curved tapered tree architecture')curvedTrees++});view.dataset.leafTransmissionBatches=String(leafBatches);view.dataset.curvedFeatureTrees=String(curvedTrees);view.dataset.koiCount=String(koiSchool?.count||fish.length);syncDragonControl();
+if(real){try{koiSchool=buildKoiSchool(world,p,quality)}catch(error){console.warn('Koi school fallback',error);for(let i=0;i<8;i++)makeFish(p,i)}}else for(let i=0;i<6;i++)makeFish(p,i);if(real){wildlife=buildWoodlandLife(world,p,quality);wildlife.setPaused(!playing);}view.dataset.dandelionSeeds=String(wildlife?.seedCount||0);view.dataset.foliageBatches=String(applySeasonFoliage(world,activeSeason));view.dataset.meadowBlades=String(world.getObjectByName('Natural meadow grass')?.count||0);view.dataset.edgeGrass=String(world.getObjectByName('Woodland transition grass')?.count||0);view.dataset.woodlandTrees=String(world.userData.woodlandTreeCount||0);view.dataset.woodlandUnderstory=String(world.getObjectByName('Layered woodland understory')?.count||0);let leafBatches=0,curvedTrees=0;world.traverse(o=>{if(o.isMesh&&o.material?.userData?.leafTransmission)leafBatches++;if(o.name==='Curved tapered tree architecture')curvedTrees++});view.dataset.leafTransmissionBatches=String(leafBatches);view.dataset.curvedFeatureTrees=String(curvedTrees);view.dataset.koiCount=String(koiSchool?.count||fish.length);syncDragonControl();
 if(real){for(const [x,z] of [[-9,-8],[9,-8],[-9,7],[9,7]])contactPoints.push({x,y:gardenSurfaceHeight(x,z,p),z,rx:.8,rz:.66});for(const x of [-2.3,2.3])contactPoints.push({x,y:0,z:p[1]+p[3]+2,rx:.48,rz:.48});contactPoints.push(...collectGroundContacts(world,quality));view.dataset.contactShadowVertices=String(lighting?.setContacts(contactPoints,(x,z)=>gardenSurfaceHeight(x,z,p),p)||0);lighting?.setCanopyOpenings([{x:-8,y:5.6,z:-6.2,length:5.2,width:.65},{x:8.3,y:5.1,z:-5.8,length:4.8,width:.52},{x:-8.4,y:4.7,z:6.1,length:4.2,width:.46},{x:8.6,y:5.4,z:6.7,length:4.8,width:.6}]);}else{lighting?.setContacts([]);lighting?.setCanopyOpenings([]);}
 const modelOwner=world;view.dataset.models='fallback';if(real&&quality!=='Low'){addApprovedModels(modelOwner,{pond:p,pathClear,quality,isCurrent:()=>world===modelOwner&&!!modelOwner.parent&&!disposedEnvironment}).then(result=>{if(world===modelOwner&&modelOwner.parent){view.dataset.models=result.loaded+'/'+result.requested;invalidateShadows();}}).catch(e=>console.warn('Approved models fallback',e));}
 view.dataset.realismTrees='fallback';if(real&&quality!=='Low')addRealismTrees(modelOwner,{quality,pond:p,isCurrent:()=>world===modelOwner&&!!modelOwner.parent&&!disposedEnvironment}).then(r=>{if(world===modelOwner&&modelOwner.parent){view.dataset.realismTrees=r.loaded+'/'+r.requested;view.dataset.realismTreeInstances=String(r.instances);view.dataset.realismTreeTriangles=String(r.triangles);invalidateShadows();}}).catch(e=>console.warn('Detailed trees fallback',e));
@@ -179,7 +179,19 @@ for(const id of ['day','night'])$(id).onclick=()=>{lightOverride=id==='night';se
 const clockTimer=setInterval(tickGardenClock,1000);
 window.addEventListener('pagehide',e=>{if(!e.persisted)clearInterval(clockTimer)});
 
-$('motion').textContent=playing?'Pause':'Play';$('motion').onclick=()=>{playing=!playing;invalidate();wildlife?.setPaused?.(!playing);$('motion').textContent=playing?'Pause':'Play';audio.setEnvironment(activeSeason,night,playing&&canvasVisible);activeClock.reset();syncDragonControl();updateEvents()};
+// Keep motion controls visible even when the canvas occupies the mobile viewport.
+const motionOverlay=document.createElement('button');
+motionOverlay.id='canvas-motion';motionOverlay.type='button';
+Object.assign(motionOverlay.style,{position:'absolute',right:'10px',bottom:'10px',zIndex:'3',padding:'7px 11px',fontSize:'12px',background:'var(--bg)',color:'var(--text)'});
+view.appendChild(motionOverlay);
+function syncMotionControls(){
+ $('motion').textContent=playing?'Pause':'Play';
+ motionOverlay.textContent=playing?'Pause motion':'Play motion';
+ motionOverlay.setAttribute('aria-label',playing?'Pause garden animation':'Play garden animation');
+ view.dataset.motionPreference=playing?'play':'pause';
+}
+function toggleMotion(){playing=!playing;invalidate();wildlife?.setPaused?.(!playing);syncMotionControls();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);activeClock.reset();syncDragonControl();updateEvents()}
+syncMotionControls();$('motion').onclick=toggleMotion;motionOverlay.onclick=toggleMotion;
 $('reset').onclick=reset;$('camera-view').onchange=e=>{cameraView(e.target.value);journal.discover(e.target.value)};$('quality').value=quality;$('quality').onchange=e=>{quality=e.target.value;try{localStorage.setItem('garden3d-quality',quality)}catch{}resize();if(style==='paradise')build()};
 function syncDragonControl(){const button=$('dragon-preview');if(!button)return;const state=koiSchool?.dragonState?.();button.disabled=!koiSchool?.triggerDragon;$('dragon-variant').disabled=button.disabled||!!state?.active;button.textContent=state?.active?'Cancel dragon preview':'Preview koi → dragon';view.dataset.dragon=state?.active?state.name:'idle';view.dataset.dragonStage=state?.stage||'idle';$('dragon-note').textContent=state?.active?(state.name+' · '+(naturalDragon?'Rare encounter · ':'Preview · ')+(playing?state.stage:'Paused — press Play to continue')):koiSchool?.triggerDragon?'Procedural dragon preview · eight koi variants':'Available in F+B garden';}
 for(const [i,[name]] of koiVariants.entries())$('dragon-variant').add(new Option(name,String(i)));
@@ -202,7 +214,8 @@ function visibilityChanged(){activeClock.reset();invalidate();}
 document.addEventListener('visibilitychange',visibilityChanged);
 renderer.setAnimationLoop(now=>{
  const visible=!document.hidden&&!contextLost&&canvasVisible;
- const activeDt=activeClock.sample(now,visible,playing),dt=Math.min(.1,activeDt);
+ const motionState=contextLost?'context-lost':!visible?'offscreen':playing?'running':'paused';if(view.dataset.motionState!==motionState)view.dataset.motionState=motionState;
+ const activeDt=activeClock.sample(now,visible,playing); // Absolute-time animation must not slow down below 10 FPS.
  if(!visible){measureStart=now;frames=0;wasHidden=true;return;}
  if(wasHidden){wasHidden=false;invalidate();}
  if(playing)updateEvents(activeDt);
@@ -210,7 +223,7 @@ renderer.setAnimationLoop(now=>{
  if(!skyExplorer.active)controls.update();
  if(!renderBudget.consume({playing,visible:true}))return;
  if(playing){
-  elapsed+=dt;
+  elapsed+=activeDt;
   const eligible=style==='paradise'&&!skyExplorer.active&&['pond','garden'].includes($('camera-view').value)&&$('rare-dragon').checked&&!!koiSchool;
   const activeEvent=eventSchedule.snapshot().active,manualDragon=!!koiSchool?.dragonState().active&&!naturalDragon;
   if(rareDragonClock.tick(activeDt,{eligible:eligible&&!activeEvent?.preview&&!manualDragon,busy:!!activeEvent||!!koiSchool?.dragonState().active})){naturalDragon=koiSchool.triggerDragon(elapsed);syncDragonControl();}
