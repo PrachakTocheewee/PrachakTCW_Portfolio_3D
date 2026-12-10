@@ -47,7 +47,16 @@ export function buildGardenBorders(parent,p,quality,stone){
  function leaflet(x,y,z,dx,dy,dz,w){const b=frondPositions.length/3;frondPositions.push(x,y,z,x+dx*.45-w,y+dy*.45,z+dz*.45,x+dx,y+dy,z+dz,x+dx*.45+w,y+dy*.45,z+dz*.45,x+dx*.45,y+dy*.45+.012,z+dz*.45);frondIndices.push(b,b+1,b+4,b+1,b+2,b+4,b+2,b+3,b+4,b+3,b,b+4)}
  for(let j=1;j<=13;j++){const t=j/14,y=.65*Math.sin(t*2.1),z=t*.84,w=.18*Math.sin(Math.PI*t)*(.9-.35*t);for(const sign of [-1,1])leaflet(0,y,z,sign*w,.045,.075,.025*(1-t*.65))}
  const fernGeo=new T.BufferGeometry();fernGeo.setAttribute('position',new T.Float32BufferAttribute(frondPositions,3));fernGeo.setIndex(frondIndices);fernGeo.computeVertexNormals();
- const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute([-.045,0,0,.045,0,0,-.032,.35,.035,.032,.35,.035,-.017,.72,.15,.017,.72,.15,0,1,.36],3));blade.setIndex([0,1,2,1,3,2,2,3,4,3,5,4,4,5,6]);blade.computeVertexNormals();
+ // Folded, tapered grass blade with a raised midrib and curved silhouette.
+ const blade=new T.BufferGeometry(),bladePositions=[],bladeIndices=[];
+ const segments=quality==='High'?6:quality==='Medium'?4:3;
+ for(let j=0;j<segments;j++){
+  const t=j/segments,w=.045*Math.pow(1-t,.8),z=.36*t*t;
+  bladePositions.push(-w,t,z,w,t,z,0,t,z+.025*Math.sin(Math.PI*t));
+  if(j>0){const a=(j-1)*3,b=j*3;bladeIndices.push(a,b,a+2,a+2,b,b+2,a+2,b+2,a+1,a+1,b+2,b+1)}
+ }
+ const tip=bladePositions.length/3,a=tip-3;bladePositions.push(0,1,.36);bladeIndices.push(a,tip,a+2,a+2,tip,a+1);
+ blade.setAttribute('position',new T.Float32BufferAttribute(bladePositions,3));blade.setIndex(bladeIndices);blade.computeVertexNormals();
  const count=quality==='High'?125:quality==='Medium'?75:36;
  for(let i=0;i<count;i++){const line=routes[i%routes.length],b=line[Math.floor(rnd()*line.length)],a=rnd()*6.28,d=1.25+rnd()*1.7,x=b.x+Math.cos(a)*d,z=b.y+Math.sin(a)*d;if(!land(x,z)||routeDistance(x,z,routes)<1.05)continue;
  if(i%3===0){const size=.35+rnd()*.48;for(let j=0;j<7;j++){const scale=size*(.65+rnd()*.45);ferns.push(item(x,.015,z,scale,scale,scale,[0x355a29,0x547d38,0x72934c][j%3],j*2.399+rnd()*.4))}}
