@@ -10,6 +10,6 @@ export function encodeWaterNormal(data,offset,dx,dz){
 }
 export function tuneWaterFragment(source){
  const pattern=/vec2\s+uv\s*=\s*coord\.xy\s*\+\s*coord\.z\s*\*\s*normal\.xz\s*\*\s*0\.05\s*;/;
- const shader=source.replace(pattern,'vec2 uv = coord.xy + coord.z * normal.xz * 0.012;');
+ const shader=source.replace(pattern,'vec2 waterEdge = min(coord.xy, vec2(1.0) - coord.xy);\n float waterEdgeFade = smoothstep(0.0, 0.035, min(waterEdge.x, waterEdge.y));\n vec2 uv = clamp(coord.xy + coord.z * normal.xz * 0.012 * waterEdgeFade, vec2(0.001), vec2(0.999));');
  return {shader,applied:shader!==source};
 }
