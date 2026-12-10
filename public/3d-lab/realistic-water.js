@@ -192,8 +192,10 @@ export async function buildPondSurface(parent,p,quality){
   const data=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
-   const dx=.085*Math.cos(3*u+2*v+phase)+.12*Math.cos(7*u-4*v)+.05*Math.sin(13*u+9*v);
-   const dy=.075*Math.cos(3*u+2*v+phase)-.11*Math.cos(7*u-4*v)+.07*Math.sin(13*u+9*v);
+   // Derive both slopes from one periodic height field for coherent surface normals.
+   const a=3*u+2*v+phase,b=7*u-4*v+phase*.63,c=13*u+9*v-phase*.42,d=19*u-11*v+phase*.31;
+   const dx=.075*Math.cos(a)+.063*Math.cos(b)+.026*Math.cos(c)+.012*Math.cos(d);
+   const dy=.050*Math.cos(a)-.036*Math.cos(b)+(.026*9/13)*Math.cos(c)-(.012*11/19)*Math.cos(d);
    encodeWaterNormal(data,(y*n+x)*4,dx,dy);
   }
   const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
