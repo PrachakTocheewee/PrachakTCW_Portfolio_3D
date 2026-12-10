@@ -16,9 +16,12 @@ export function dragonVertex(x,y,z,pose,time){
  // Keep the head stable while a travelling bend propagates down the elongated spine.
  const bend=a*a*pose.stretch;
  const taper=1-.32*pose.stretch*a;
+ // A second, smaller travelling harmonic breaks the rigid single-sine silhouette.
+ // It vanishes at the head and at the beginning of the morph.
+ const secondary=Math.sin(wave*1.7+.6)*bend*.065;
  return [x-2.4*a*pose.stretch+.09*bend*Math.cos(wave),
-  y*taper+1.85*(.05+.95*u*u)*pose.rise+Math.sin(wave)*bend*.23,
-  z*taper+Math.sin(wave+Math.PI/2)*bend*.48];
+  y*taper+1.85*(.05+.95*u*u)*pose.rise+Math.sin(wave)*bend*.23+secondary,
+  z*taper+Math.sin(wave+Math.PI/2)*bend*.48+secondary*.7];
 }
 export function dragonFlight(pose,angle){
  return {x:Math.cos(angle)*12*pose.flight,y:15*pose.flight,z:Math.sin(angle)*12*pose.flight};
