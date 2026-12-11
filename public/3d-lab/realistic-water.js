@@ -36,7 +36,7 @@ export function buildCascade(parent,x,z,quality,stone){
  // itself is no longer a stack of intersecting oval rocks.
  for(const t of tiers)for(const side of [-1,1])rock(t.x-.19,t.y-.23,t.z+side*(t.w*.60+.10),.40+rnd()*.18,.29+rnd()*.16,.30+rnd()*.18);
  for(let j=0;j<4;j++)rock(x+.31+j*.18,-.34,z+(j%2?-.63:.63),.40,.19,.30);
- const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xb7d7cf,roughness:.22,metalness:0,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false});
+ const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xf1f2ec,roughness:.17,metalness:0,transparent:true,opacity:.60,side:T.DoubleSide,depthWrite:false});
  waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV; uniform float flowTime; attribute vec2 cascadeUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 flowUV=cascadeUV;
 float u=cascadeUV.x,v=cascadeUV.y,edge=sin(u*3.14159265);
@@ -55,8 +55,8 @@ transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShad
  float impact=pow(abs(sin(3.14159265*v)),2.)*smoothstep(.58,.96,fract(v))*(.45+.55*pulse);
  float whitewater=clamp(aeration*.78+impact*.72,0.,1.);
  float edge=smoothstep(0.,.07,u)*smoothstep(0.,.07,1.-u);
- diffuseColor.rgb=mix(diffuseColor.rgb*.66,vec3(.96,.99,1.),whitewater);
- diffuseColor.a*=edge*mix(.42,1.,whitewater);`)};
+ diffuseColor.rgb=mix(diffuseColor.rgb*.66,vec3(.98,.99,.98),whitewater);
+ diffuseColor.a*=edge*mix(.24,1.,whitewater);`)};
  // Wet, moss-covered irregular rocks flank the cascade without changing its flow corridor.
  const mossGeo=new T.IcosahedronGeometry(1,1);
  const mossMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
@@ -288,7 +288,7 @@ export async function buildPondSurface(parent,p,quality){
  // Capture Water2's internally owned reflection/refraction render targets during its
  // render callback so disposal can release them even though Water2 keeps them private.
  const targets=new Set();
- const surface=new Water(geometry,{color:0xffffff,scale:1.65,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
+ const surface=new Water(geometry,{color:0xffffff,scale:1.65,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.014,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
  const originalRender=surface.onBeforeRender;
  const captureBudget=createPondCaptureBudget(quality);
  const flow=surface.material.uniforms.config.value;
@@ -346,8 +346,8 @@ export async function buildPondSurface(parent,p,quality){
  const causticGeo=new T.ShapeGeometry(shape,48);
  const causticMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'varying vec2 pos; void main(){pos=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec2 pos;uniform float clock;uniform float strength;
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
- void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.79,.91,1.0,strength*(v*.7+w*.3));}`});
+ void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.96,.98,.94,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
- function update(t,night=false,dragonActive=false){seconds=t;forceCapture=dragonActive;uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xe0e9f2:0xf4faf8);}
+ function update(t,night=false,dragonActive=false){seconds=t;forceCapture=dragonActive;uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xf1f3f5:0xffffff);}
  return {surface,caustics,update,invalidateCapture:captureBudget.invalidate,get captures(){return captures;},dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }

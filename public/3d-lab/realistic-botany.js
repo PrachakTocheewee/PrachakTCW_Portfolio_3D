@@ -36,7 +36,7 @@ export function buildGardenBorders(parent,p,quality,stone){
  for(let k=0;k<5;k++){const slab=batch(group,shapes[k],pathStone,tiles[k]);slab.name='Worn slate path '+k;slab.castShadow=quality==='High';}
  const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.93});
  const plant=(x,z,type)=>{if(!land(x,z)||routeDistance(x,z,routes)<.92||Math.abs(x-p[0])<1.12&&Math.abs(z-p[1])<p[3]+1.1)return;const h=type===0?.35+rnd()*.35:type===4?.15+rnd()*.12:.22+rnd()*.23;stems.push(item(x,h*.5,z,.008,h,.008,0x547c36));for(let j=0;j<3;j++){const a=rnd()*6.28;leaves.push(item(x+Math.cos(a)*.06,h*(.2+j*.12),z+Math.sin(a)*.06,.085,.014,.027,0x688c49,a))}
- if(type===0){for(let j=0;j<7;j++)lavender.push(item(x+Math.cos(j*2.4)*.025,h+j*.023,z+Math.sin(j*2.4)*.025,.027,.034,.027,j%2?0xa78bc8:0x77519d))}
+ if(type===0){for(let j=0;j<7;j++)lavender.push(item(x+Math.cos(j*2.4)*.025,h+j*.023,z+Math.sin(j*2.4)*.025,.027,.034,.027,j%2?0xb38ad9:0x8752b4))}
  else if(type===4){seedheads.push(item(x,h,z,.016,.016,.016,0xb8a68b));const n=quality==='High'?34:18;for(let j=0;j<n;j++){const v=(j+.5)/n*2-1,a=j*2.39996,rr=Math.sqrt(1-v*v),o=item(x+Math.cos(a)*rr*.034,h+v*.034,z+Math.sin(a)*rr*.034,.002,.037,.002,0xf4eee2);const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(Math.cos(a)*rr,v,Math.sin(a)*rr));const e=new T.Euler().setFromQuaternion(q);o.r=[e.x,e.y,e.z];pappus.push(o)}}
  else if(type===5){for(let j=0;j<6;j++){const a=j*2.4;hearts.push(item(x+Math.cos(a)*.065,h+rnd()*.035,z+Math.sin(a)*.065,.022,.022,.022,0xfff7ed))}}
  else{const radius=.055+rnd()*.035,n=9+Math.floor(rnd()*4),c=borderFlowerColor(type,Math.floor(rnd()*3));hearts.push(item(x,h+.007,z,radius*.35,.018,radius*.35,0xd8a132));for(let j=0;j<n;j++){const a=j*6.283/n;petals.push(item(x+Math.cos(a)*radius*.7,h,z+Math.sin(a)*radius*.7,radius*.68,.055,radius*.21,c,-a))}}};
@@ -73,7 +73,7 @@ export function buildGardenBorders(parent,p,quality,stone){
    shrubBranches.push({p:base.clone().lerp(tip,.5).toArray(),s:[.009,delta.length(),.009],r:[e.x,e.y,e.z],c:0x66543a});
    for(let k=0;k<(quality==='High'?22:12);k++){
     const t=.4+rnd()*.6,phi=rnd()*6.283,rr=Math.sqrt(rnd())*.15,pos=base.clone().lerp(tip,t);
-    shrubLeaves.push({p:[pos.x+Math.cos(phi)*rr,pos.y+(rnd()-.5)*.13,pos.z+Math.sin(phi)*rr],s:[.065+rnd()*.045,.11+rnd()*.06,.09],r:[(rnd()-.5)*1.8,phi,rnd()*2-1],c:[0x35582c,0x53763a,0x71964b,0x8ca35a][Math.floor(rnd()*4)]});
+    shrubLeaves.push({p:[pos.x+Math.cos(phi)*rr,pos.y+(rnd()-.5)*.13,pos.z+Math.sin(phi)*rr],s:[.065+rnd()*.045,.11+rnd()*.06,.09],r:[(rnd()-.5)*1.8,phi,rnd()*2-1],c:[0x2e622f,0x46843d,0x70a749,0x90b659][Math.floor(rnd()*4)]});
    }
   }
  }
@@ -112,7 +112,7 @@ export function buildBotanicalTree(parent,kind,x,z,h,rnd=Math.random,quality='Hi
  const root=new T.Group();root.position.set(x,0,z);root.name='Botanical '+kind;parent.add(root);
  const crown=new T.Group();root.add(crown);
  const V=(x,y,z)=>new T.Vector3(x,y,z),branches=[],foliage=[],centers=[],sakura=kind==='sakura';
- const colors=sakura?[0xf5c6d4,0xffe5ec,0xeaa1b8,0xffd6e1,0xf4b9cb]:kind==='ginkgo'?[0x9eaf43,0xb4c65a,0x7b9c42,0xc3ce64]:[0x577b36,0x789c42,0x9ab34e,0x45672e];
+ const colors=sakura?[0xf49fbe,0xffdfeb,0xdd79a6,0xffbdd5,0xf38db5]:kind==='ginkgo'?[0xd6b43c,0xf0cb49,0xb7a83b,0xf5d65e]:[0xa33e29,0xd35c32,0xe58b43,0x85332a];
  const bark=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});const profile=featureLeafProfile(kind);
  // Cylindrical bark grooves, irregular lengthwise bands and subtle relief.
  const n=128,px=new Uint8Array(n*n*4),height=new Uint8Array(n*n*4);
