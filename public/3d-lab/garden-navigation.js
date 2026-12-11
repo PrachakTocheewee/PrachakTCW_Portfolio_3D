@@ -22,7 +22,7 @@ export function createGardenNavigation({canvas,camera,controls,active,invalidate
   const bound=limits(),x=Math.max(-bound,Math.min(bound,controls.target.x+mx))-controls.target.x,z=Math.max(-bound,Math.min(bound,controls.target.z+mz))-controls.target.z;
   camera.position.x+=x;camera.position.z+=z;controls.target.x+=x;controls.target.z+=z;invalidate();return true;
  }
- canvas.tabIndex=0;canvas.setAttribute('aria-label','Garden view. Drag to orbit, wheel to zoom, WASD to move.');
+ canvas.tabIndex=0;canvas.setAttribute('aria-label','Garden view. Click and drag to pan, wheel to zoom, WASD to move.');
  canvas.addEventListener('pointerdown',focus);canvas.addEventListener('blur',clear);window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
  return {update,clear,dispose(){clear();canvas.removeEventListener('pointerdown',focus);canvas.removeEventListener('blur',clear);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear)}};
 }
