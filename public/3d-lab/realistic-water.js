@@ -151,7 +151,7 @@ function gateFlight(age){
 function gateSequence(age){
  const morph=Math.max(0,age-GATE_APPROACH),fly=age-GATE_APPROACH-GATE_MORPH;
  const base=dragonPose(Math.min(GATE_MORPH,morph));
- return {morph,approach:gateEase(age/GATE_APPROACH),pose:{...base,replacement:gateEase((fly-1)/3),scale:1-gateEase((age-GATE_DURATION+2)/2)},stage:age<GATE_APPROACH?'Swimming to waterfall':morph<2.8?'Emerging at waterfall':fly<0?'Transforming at waterfall':fly<GATE_CIRCUIT?'Circling the garden':'Ascending into the sky'};
+ return {morph,approach:gateEase(age/GATE_APPROACH),pose:{...base,airborne:gateEase(fly/3),replacement:gateEase((fly-1)/3),scale:1-gateEase((age-GATE_DURATION+2)/2)},stage:age<GATE_APPROACH?'Swimming to waterfall':morph<2.8?'Emerging at waterfall':fly<0?'Transforming at waterfall':fly<GATE_CIRCUIT?'Circling the garden':'Ascending into the sky'};
 }
 function createDragonAura(parent,quality){
  const root=new T.Group();root.name='Dragon guardian aura';root.visible=false;parent.add(root);
@@ -242,7 +242,7 @@ export function buildKoiSchool(parent,p,quality){
     if(pose)attr.setXYZ(j,...dragonVertex(x,y,z+sway,pose,t));else attr.setXYZ(j,x,y,z+sway);
    }
    attr.needsUpdate=true;geo.computeVertexNormals();
-   for(const {o,rest:r} of attachments){const z=r.z+koiSwimSway(r.x,t,phase);if(pose)o.position.set(...dragonVertex(r.x,r.y,z,pose,t));else o.position.set(r.x,r.y,z)}
+   for(const {o,rest:r} of attachments){const z=r.z+koiSwimSway(r.x,t,phase);const isFace=r.x>.24;const isFin=o===tail||fins.some(f=>f.f===o)||o.geometry?.type==='ShapeGeometry';o.visible=!(pose&&pose.details>.86&&(isFace||isFin));if(pose)o.position.set(...dragonVertex(r.x,r.y,z,pose,t));else o.position.set(r.x,r.y,z)}
    // Align the tail fin with the deformed spine, including vertical emergence.
    if(pose){
     const x0=-.44,x1=-.43;
@@ -252,7 +252,7 @@ export function buildKoiSchool(parent,p,quality){
     tail.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),tangent);
    }else{tail.rotation.set(0,koiTailYaw(t,phase),0);}
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
-   if(pose){features.group.position.set(...dragonVertex(.38,.035,koiSwimSway(.38,t,phase),pose,t));features.group.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(...dragonSpineTangent(.38,pose,t,phase)));}
+   if(pose){features.group.position.set(...dragonVertex(.34,.025,koiSwimSway(.34,t,phase),pose,t));features.group.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(...dragonSpineTangent(.38,pose,t,phase)));}
    features.update(t,pose?.details||0);appendages.update(t,seq?.morph||0,pose,phase);
   }
  }

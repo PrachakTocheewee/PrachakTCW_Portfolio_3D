@@ -15,13 +15,14 @@ export function dragonVertex(x,y,z,pose,time){
  const wave=time*2.1-a*5.4;
  // Keep the head stable while a travelling bend propagates down the elongated spine.
  const bend=a*a*pose.stretch;
- const taper=1-.32*pose.stretch*a;
+ const taper=1-.42*pose.stretch*a;
+ const airborne=pose.airborne||0;
  // A second, smaller travelling harmonic breaks the rigid single-sine silhouette.
  // It vanishes at the head and at the beginning of the morph.
  const secondary=Math.sin(wave*1.7+.6)*bend*.065;
- return [x-2.4*a*pose.stretch+.09*bend*Math.cos(wave),
-  y*taper+1.85*(.05+.95*u*u)*pose.rise+Math.sin(wave)*bend*.23+secondary,
-  z*taper+Math.sin(wave+Math.PI/2)*bend*.48+secondary*.7];
+ return [x-3.65*a*pose.stretch+.12*bend*Math.cos(wave),
+  y*taper+1.85*(.05+.95*u*u)*pose.rise*(1-.65*airborne)+airborne*(.72+.35*Math.sin(wave*.8)*a)+Math.sin(wave)*bend*.32+secondary,
+  z*taper+Math.sin(wave+Math.PI/2)*bend*.68+secondary*.7];
 }
 // Tangents attach the head, legs and tail to the same deforming centerline.
 // A one-sided derivative at the endpoints prevents clamping from flattening
