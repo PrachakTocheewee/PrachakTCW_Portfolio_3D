@@ -3,6 +3,7 @@ import * as T from 'three';
 import {createActivityClock,initialGardenQuality} from './garden-activity.js';
 import {buildTimberBridge} from './timber-bridge.js';
 import {buildShoreStones} from './weathered-stones.js';
+import {createGardenNavigation} from './garden-navigation.js';
 import {buildPondBasin} from './pond-basin.js';
 import {buildGardenSurface} from './garden-surface.js';
 import {gardenSurfaceHeight} from './garden-surface-profile.js';
@@ -54,6 +55,7 @@ const journal=createJournalPanel();const audio=createGardenAudio();
 const scene=new T.Scene();const eventSchedule=createEventSchedule(),gardenEvents=createGardenEvents(scene);let seasonMode='auto';try{const saved=localStorage.getItem('garden3d-season');if(saved==='auto'||Object.hasOwn(seasonOptions,saved))seasonMode=saved}catch{};
 const seasonParticles=createSeasonParticles(scene);let activeSeason='winter';const pmrem=new T.PMREMGenerator(renderer);const env=new RoomEnvironment();const envTarget=pmrem.fromScene(env,.06);scene.environment=envTarget.texture;scene.environmentIntensity=.28;env.dispose();pmrem.dispose();const camera=new T.PerspectiveCamera(43,1,.1,120),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=7;controls.maxDistance=42;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,.4,0);controls.addEventListener('change',invalidate);
 const skyExplorer=createSkyExplorer({scene,renderer,controls,view,invalidate});
+const navigation=createGardenNavigation({canvas:renderer.domElement,camera,controls,active:()=>!skyExplorer.active&&canvasVisible,invalidate:invalidateShadows});
 const hemi=new T.HemisphereLight(0xcce5ff,0x777b45,1.7),sun=new T.DirectionalLight(0xffe4b5,3);sun.position.set(-12,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:.5,far:65});sun.shadow.bias=-.0005;scene.add(hemi,sun,sun.target);
 const skyUniforms={night:{value:0},sunDir:{value:sun.position.clone().normalize()},moonDir:{value:new T.Vector3(-.35,.56,-.75).normalize()},sunVisible:{value:1},moonVisible:{value:1}};
 const skyMaterial=new T.ShaderMaterial({uniforms:skyUniforms,side:T.BackSide,depthWrite:false,vertexShader:`
@@ -94,7 +96,7 @@ async function loadPhotoEnvironment(){
 loadPhotoEnvironment();
 try{lighting=createRealisticLighting({renderer,scene,sun,hemi,quality,legacySky:skyMesh});}catch(e){console.warn('Enhanced lighting unavailable',e);}
 
-function cameraView(name='garden'){invalidateShadows();skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,.65,0,18.5,14,20.5],walk:[0,.85,1,2.6,2.0,11.8],pond:[p[0],-.12,p[1],p[0]+2,5.4,p[1]+7],waterfall:[p[0]-p[2]-.9,1.65,p[1]-.2,p[0]-p[2]+4.8,4.4,p[1]+5.3],trees:[-9,3,7,-4,3.6,12],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],maple:[-9,2.7,7,-3,3.1,10],ginkgo:[9,3,7,3,3.7,11]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){cameraView('garden');$('camera-view').value='garden'}reset();
+function cameraView(name='garden'){invalidateShadows();skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,.65,0,18.5,14,20.5],walk:[0,.85,1,2.6,2.0,11.8],pond:[p[0],-.12,p[1],p[0]+2,5.4,p[1]+7],waterfall:[p[0]-p[2]-.9,1.65,p[1]-.2,p[0]-p[2]+4.8,4.4,p[1]+5.3],trees:[-9,3,7,-4,3.6,12],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],maple:[-9,2.7,7,-3,3.1,10],ginkgo:[9,3,7,3,3.7,11]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){navigation.clear();cameraView('garden');$('camera-view').value='garden'}reset();
 function mesh(g,m,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function beam(a,b,r1,r2,m,parent){const d=b.clone().sub(a),o=mesh(new T.CylinderGeometry(r2,r1,d.length(),8),m,parent);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
 const temp=new T.Object3D();
@@ -208,6 +210,7 @@ const motionOverlay=document.createElement('button');
 motionOverlay.id='canvas-motion';motionOverlay.type='button';
 Object.assign(motionOverlay.style,{position:'absolute',right:'10px',bottom:'10px',zIndex:'3',padding:'7px 11px',fontSize:'12px',background:'var(--bg)',color:'var(--text)'});
 view.appendChild(motionOverlay);
+const resetOverlay=document.createElement('button');resetOverlay.id='canvas-reset';resetOverlay.type='button';resetOverlay.className='canvas-reset';resetOverlay.textContent='Reset view';resetOverlay.setAttribute('aria-label','Reset garden camera view');resetOverlay.onclick=()=>{reset();renderer.domElement.focus({preventScroll:true})};view.appendChild(resetOverlay);
 function syncMotionControls(){
  $('motion').textContent=playing?'Pause':'Play';
  motionOverlay.textContent=playing?'Pause motion':'Play motion';
@@ -246,7 +249,7 @@ renderer.setAnimationLoop(now=>{
  if(wasHidden){wasHidden=false;invalidate();}
  if(playing)updateEvents(activeDt);
  if(skyExplorer.active&&view.dataset.skyExplorer==='on')journal.discover('sky');
- if(!skyExplorer.active)controls.update();
+ if(!skyExplorer.active){navigation.update(now);controls.update();}else navigation.clear();
  if(!renderBudget.consume({playing,visible:true}))return;
  if(playing){
   elapsed+=activeDt;
@@ -270,6 +273,6 @@ renderer.setAnimationLoop(now=>{
  if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;slowWindows=fastWindows=0;}
  else if(now-measureStart>=2000){const fps=frames*1000/(now-measureStart);status.textContent=configs[style].name+' · '+quality+' · '+Math.round(fps)+' FPS'+(adaptiveScale<.999?' · Adaptive '+Math.round(adaptiveScale*100)+'%':'')+detail;adaptResolution(fps);measureStart=now;frames=0;}
 });
-window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);frameProbe.dispose();viewportObserver.disconnect();resizeObserver.disconnect();document.removeEventListener('visibilitychange',visibilityChanged);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);frameProbe.dispose();viewportObserver.disconnect();resizeObserver.disconnect();document.removeEventListener('visibilitychange',visibilityChanged);navigation.dispose();skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
 renderer.domElement.addEventListener('garden-review-frame',invalidate);
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;frameProbe.dispose();gpuMs=null;activeClock.reset();audio.setEnvironment(activeSeason,night,false);status.textContent='Graphics context lost. Reload this review page if the scene does not recover.'});renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;frameProbe=createFrameProbe(renderer);pondSurface?.invalidateCapture();activeClock.reset();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);invalidateShadows();status.textContent=configs[style].name+' · live WebGL'});
