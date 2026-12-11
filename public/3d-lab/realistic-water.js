@@ -5,6 +5,7 @@ import {createPondCaptureBudget,withExistingShadows} from './water-render-budget
 import {encodeWaterNormal,tuneWaterFragment} from './water-normal.js';
 import {weatheredStoneGeometry} from './weathered-stones.js';
 import {cascadeTiers,cascadePoint} from './cascade-profile.js';
+import {CASCADE_LANES,braidedPoint,boulderGap} from './braided-cascade-profile.js';
 import {buildCascadeCliff} from './cascade-cliff.js';
 import {photoMaterial} from './photo-materials.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
@@ -38,7 +39,7 @@ export function buildCascade(parent,x,z,quality,stone){
  // itself is no longer a stack of intersecting oval rocks.
  for(const t of tiers)for(const side of [-1,1])rock(t.x-.19,t.y-.23,t.z+side*(t.w*.60+.10),.40+rnd()*.18,.29+rnd()*.16,.30+rnd()*.18);
  for(let j=0;j<4;j++)rock(x+.31+j*.18,-.34,z+(j%2?-.63:.63),.40,.19,.30);
- const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xf1f2ec,roughness:.17,metalness:0,transparent:true,opacity:.60,side:T.DoubleSide,depthWrite:false});
+ const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xf1f2ec,roughness:.17,metalness:0,transparent:true,opacity:.78,side:T.DoubleSide,depthWrite:false});
  waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV; uniform float flowTime; attribute vec2 cascadeUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 flowUV=cascadeUV;
 float u=cascadeUV.x,v=cascadeUV.y,edge=sin(u*3.14159265);
@@ -58,7 +59,7 @@ transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShad
  float whitewater=clamp(aeration*.78+impact*.72,0.,1.);
  float edge=smoothstep(0.,.07,u)*smoothstep(0.,.07,1.-u);
  diffuseColor.rgb=mix(diffuseColor.rgb*.66,vec3(.98,.99,.98),whitewater);
- diffuseColor.a*=edge*mix(.24,1.,whitewater);`)};
+ diffuseColor.a*=edge*mix(.28,1.,whitewater);`)};
  // Wet, moss-covered irregular rocks flank the cascade without changing its flow corridor.
  const mossGeo=new T.IcosahedronGeometry(1,1);
  const mossMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
@@ -81,11 +82,26 @@ transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShad
  const streamBed=streamGeo.clone(),bedPos=streamBed.attributes.position;for(let i=0;i<bedPos.count;i++)bedPos.setY(i,bedPos.getY(i)-.19);streamBed.computeVertexNormals();const bedMesh=new T.Mesh(streamBed,shelfMat);bedMesh.name='Eroded headwater rock channel';bedMesh.receiveShadow=true;group.add(bedMesh);
  for(let j=0;j<32;j++){const v=(j+.35)/32;for(const side of [-1,1]){if(rnd()<.32)continue;const q=forestStreamPoint(x,z,side===1?1:0,v);rock(q[0]+(rnd()-.5)*.9,q[1]-.13,q[2]+side*(.12+rnd()*.40),.28+rnd()*.65,.16+rnd()*.32,.30+rnd()*.40)}}
  // Build the curved cascade bed once. Small flowing displacements run on the GPU.
+ // Broad mossy boulders split the flow, not a straight manufactured spillway.
+ const boulderGeo=weatheredStoneGeometry(7,quality==='High'?3:2),bp=boulderGeo.attributes.position,bc=[];
+ for(let i=0;i<bp.count;i++){const xx=bp.getX(i),yy=bp.getY(i),zz=bp.getZ(i),mask=T.MathUtils.smoothstep(yy+.23*Math.sin(xx*9+zz*5)+.15*Math.cos(zz*13),-.04,.50),c=new T.Color(0x454f47).lerp(new T.Color(0x426027),mask);bc.push(c.r,c.g,c.b);}
+ boulderGeo.setAttribute('color',new T.Float32BufferAttribute(bc,3));
+ const boulderMat=photoMaterial(new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.79,bumpScale:.08}),'rock',1,1,{wet:true,tint:0xa5b29a});
+ const boulders=[];for(let tier=0;tier<tiers.length;tier++){
+  for(let gap=0;gap<2;gap++){const q=boulderGap(tiers,tier,gap,.60);boulders.push([q.x-.20,q.y-.16,q.z,.46+.18*rnd(),.32+.15*rnd(),Math.max(.17,q.width*.43)]);}
+  for(const side of [-1,1]){const lane=side===1?2:0,q=braidedPoint(tiers,tier,lane,side===1?1:0,.56);boulders.push([q[0]-.24,q[1]-.16,q[2]+side*.48,.62+rnd()*.35,.35+rnd()*.20,.40+rnd()*.24]);}
+ }
+ for(let j=0;j<12;j++){const side=j%2?1:-1,v=.06+Math.floor(j/2)*.13,q=forestStreamPoint(x,z,side>0?1:0,v);boulders.push([q[0],q[1]-.16,q[2]+side*(.35+rnd()*.36),.65+rnd()*.50,.35+rnd()*.25,.55+rnd()*.28]);}
+ const boulderBatch=new T.InstancedMesh(boulderGeo,boulderMat,boulders.length),bo=new T.Object3D();boulders.forEach(([px,py,pz,sx,sy,sz],i)=>{bo.position.set(px,py,pz);bo.scale.set(sx,sy,sz);bo.rotation.set(.13*Math.sin(i),rnd()*6.28,.16*Math.cos(i*1.9));bo.updateMatrix();boulderBatch.setMatrixAt(i,bo.matrix)});boulderBatch.instanceMatrix.needsUpdate=true;boulderBatch.name='Wet moss-covered cascade boulders';boulderBatch.castShadow=quality!=='Low';boulderBatch.receiveShadow=true;group.add(boulderBatch);
  const surfaces=[];for(const [tier,t] of tiers.entries()){
-  const g=new T.PlaneGeometry(1,1,quality==='Low'?18:quality==='High'?56:36,quality==='High'?48:24),a=g.attributes.position,uv=g.attributes.uv,flow=new Float32Array(a.count*2);
-  for(let i=0;i<a.count;i++){const u=uv.getX(i),v=1-uv.getY(i);flow[i*2]=u;flow[i*2+1]=tier+v;a.setXYZ(i,...cascadePoint(t,u,v));}
-  g.setAttribute('cascadeUV',new T.BufferAttribute(flow,2));a.needsUpdate=true;g.computeVertexNormals();
-  const mesh=new T.Mesh(g,waterMat);mesh.name='Connected cascade water sheet';mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh);
+  // One indexed mesh per tier; separate streamlets share a single animated material.
+  const cols=quality==='Low'?8:quality==='High'?22:14,rows=quality==='High'?40:24,positions=[],flow=[],uv=[],indices=[];
+  for(let lane=0;lane<CASCADE_LANES;lane++){const start=positions.length/3;
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){const u=i/cols,v=j/rows;positions.push(...braidedPoint(tiers,tier,lane,u,v));flow.push(u,tier+v);uv.push(u,v)}
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=start+j*(cols+1)+i,b=a+cols+1;indices.push(a,a+1,b,a+1,b+1,b)}
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('cascadeUV',new T.Float32BufferAttribute(flow,2));g.setIndex(indices);g.computeVertexNormals();
+  const mesh=new T.Mesh(g,waterMat);mesh.name='Braided natural waterfall tier';mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh);
  }
  const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foamLife=new Float32Array(count);foamGeo.setAttribute('foamLife',new T.BufferAttribute(foamLife,1));const foam=new T.Points(foamGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'attribute float foamLife; varying float life; void main(){life=foamLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(45./max(1.,-mv.z),1.5,7.);}',fragmentShader:'varying float life; void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.88,.96,.93,.65*life*(1.-smoothstep(.35,1.,r)));}'}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
  const mistCount=Math.ceil(count*.65),mistPositions=new Float32Array(mistCount*3),mistAlpha=new Float32Array(mistCount),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));mistGeo.setAttribute('mistAlpha',new T.BufferAttribute(mistAlpha,1));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute float mistAlpha; varying float lifeAlpha; void main(){lifeAlpha=mistAlpha;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'varying float lifeAlpha; void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*lifeAlpha*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);// Soft surface foam islands, advected away from the lowest cascade.
@@ -96,7 +112,7 @@ transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShad
  const patchGeo=new T.PlaneGeometry(1,1),patchCount=quality==='Low'?12:quality==='High'?48:28,patches=new T.InstancedMesh(patchGeo,patchMat,patchCount),patchSeeds=Array.from({length:patchCount},()=>[rnd(),rnd(),rnd(),rnd()]),dummy=new T.Object3D();patches.frustumCulled=false;patches.renderOrder=8;group.add(patches);
  const rings=[];for(let i=0;i<4;i++){const mat=new T.MeshBasicMaterial({color:0xd6ece8,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false});const m=new T.Mesh(new T.RingGeometry(.94,1,64),mat);m.rotation.x=-Math.PI/2;m.position.set(x+.89,-.045,z+.04);m.renderOrder=6;group.add(m);rings.push(m)}
  function update(t){time.value=t;
- foamData.forEach(([u,v,w,q],i)=>{const progress=(u+t*(.16+.12*q))%1;const route=progress*3,stage=tiers[Math.min(2,Math.floor(route))],f=route%1;const point=cascadePoint(stage,.12+.76*w,f);const impact=Math.pow(Math.sin(Math.PI*f),2)*Math.pow(f,3);positions[i*3]=point[0];positions[i*3+1]=point[1]+.018+impact*(.08+.22*v);positions[i*3+2]=point[2];foamLife[i]=Math.min(1,progress/.045,(1-progress)/.065)*(.45+.55*v)});foamGeo.attributes.position.needsUpdate=true;foamGeo.attributes.foamLife.needsUpdate=true;
+ foamData.forEach(([u,v,w,q],i)=>{const progress=(u+t*(.16+.12*q))%1;const route=progress*3,stage=tiers[Math.min(2,Math.floor(route))],f=route%1;const point=braidedPoint(tiers,Math.min(2,Math.floor(route)),i%CASCADE_LANES,.12+.76*w,f);const impact=Math.pow(Math.sin(Math.PI*f),2)*Math.pow(f,3);positions[i*3]=point[0];positions[i*3+1]=point[1]+.018+impact*(.08+.22*v);positions[i*3+2]=point[2];foamLife[i]=Math.min(1,progress/.045,(1-progress)/.065)*(.45+.55*v)});foamGeo.attributes.position.needsUpdate=true;foamGeo.attributes.foamLife.needsUpdate=true;
  // Impact spray follows each tier outlet, with denser mist at the pond.
  mistSeeds.forEach(([u,v,w,q],i)=>{
   const tier=i%5<3?2:i%5===3?1:0,stage=tiers[tier],last=tier===2;
@@ -104,12 +120,12 @@ transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShad
   const drift=(last?.50:.18)+v*(last?.42:.13);
   mistPositions[i*3]=exitX+f*drift;
   mistPositions[i*3+1]=exitY+.035+4*f*(1-f)*((last?.31:.12)+q*(last?.48:.15));
-  mistPositions[i*3+2]=stage.z+(w-.5)*stage.w*(.60+f*.35)+.035*Math.sin(f*6+i);
+  mistPositions[i*3+2]=braidedPoint(tiers,tier,i%CASCADE_LANES,w,1)[2]+(w-.5)*f*.42+.035*Math.sin(f*6+i);
   mistAlpha[i]=Math.sin(Math.PI*f)**1.4*(last?1:.60);
  });mistGeo.attributes.position.needsUpdate=true;mistGeo.attributes.mistAlpha.needsUpdate=true;
  patchSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.16+.12*q))%1;dummy.position.set(x+.77+f*(.55+.35*q),-.043,z+(v-.5)*(.72+f*.55)+.06*Math.sin(t*1.4+i));dummy.rotation.set(-Math.PI/2,0,w*6.283+t*.18);const size=(.06+.15*w)*Math.sin(Math.PI*f);dummy.scale.set(size*(1.2+f),size*.65,1);dummy.updateMatrix();patches.setMatrixAt(i,dummy.matrix)});patches.instanceMatrix.needsUpdate=true;
  rings.forEach((m,i)=>{const f=(t*.32+i*.25)%1;m.scale.setScalar(.17+f*1.5);m.material.opacity=.14*(1-f)*(1-f)})}
- update(0);return {group,update,cliff,sheetCount:surfaces.length,streamSegments:1,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose()}};
+ update(0);return {group,update,cliff,sheetCount:surfaces.length,streamCount:CASCADE_LANES,streamSegments:1,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose();boulderBatch.dispose()}};
 }
 
 /** Eight original procedural koi; replaces (not supplements) the integration's legacy fish.

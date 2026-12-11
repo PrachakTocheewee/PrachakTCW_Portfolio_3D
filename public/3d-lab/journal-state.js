@@ -1,7 +1,7 @@
 import {names} from './event-schedule.js';
 import {koiVariants} from './koi-variants.js';
 export const JOURNAL_KEY='portfolio-3d-journal-v1';
-export const discoveries=Object.freeze({...Object.fromEntries(koiVariants.map(([name])=>['dragon:'+name,name+' · Rare dragon encounter'])),bridge:'Timber bridge',pond:'Koi pond',waterfall:'Waterfall',headwater:'Forest river',grove:'Hidden grove',clearing:'Sky clearing',trees:'Tree canopy',path:'Wildflower path',maple:'Japanese maple',ginkgo:'Ginkgo',sky:'Sky explorer',lantern:'Secret stone lantern',birthday:'Birthday garden wish',anniversary:'Garden anniversary'});
+export const discoveries=Object.freeze({...Object.fromEntries(koiVariants.map(([name])=>['dragon:'+name,name+' · Rare dragon encounter'])),bridge:'Timber bridge',pond:'Koi pond',lotus:'Lotus shallows',waterfall:'Waterfall',headwater:'Forest river',grove:'Hidden grove',clearing:'Sky clearing',trees:'Tree canopy',path:'Wildflower path',maple:'Japanese maple',ginkgo:'Ginkgo',sky:'Sky explorer',lantern:'Secret stone lantern',birthday:'Birthday garden wish',anniversary:'Garden anniversary'});
 const validId=id=>typeof id==='string'&&(Object.hasOwn(discoveries,id)||id.startsWith('event:')&&Object.hasOwn(names,id.slice(6))||/^finale:(20|40|60)$/.test(id));
 export function cleanJournal(value){
  if(!Array.isArray(value))return [];
