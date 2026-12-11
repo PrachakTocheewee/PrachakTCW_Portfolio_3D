@@ -108,9 +108,26 @@ function riverFocus(pond) {
  const distanceScale = Math.min(1.8, Math.max(1, 1.35 / Math.max(aspect,.5)));
  return [targetX,1.25,z-.5,targetX+15*distanceScale,1.25+8*distanceScale,z-.5+12*distanceScale];
 }
+let focusPose = null;
+function rememberFocus(name) {
+ focusPose = name === 'river-focus' ? {
+  position: camera.position.clone(),
+  target: controls.target.clone(),
+  aspect: view.clientWidth / Math.max(1,view.clientHeight)
+ } : null;
+}
+function refitFocus(width,height) {
+ if (!focusPose || skyExplorer.active || Math.abs(width/height-focusPose.aspect)<0.001) return;
+ if (camera.position.distanceToSquared(focusPose.position)>0.000001 ||
+     controls.target.distanceToSquared(focusPose.target)>0.000001) {
+  focusPose=null;
+  return;
+ }
+ cameraView('river-focus');
+}
 const focusOption = new Option('Focus · river to koi pond','river-focus');
 $('camera-view').add(focusOption,0);
-function cameraView(name='garden'){invalidateShadows();skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,2.25,-1,17.8,7.5,23.2],walk:[0,1.7,-2,2.6,2.2,13.5],pond:[p[0],.1,p[1],p[0]+3,4.5,p[1]+p[3]+3],waterfall:[p[0]-p[2]-.9,1.65,p[1]-.2,p[0]-p[2]+4.8,3.9,p[1]+6.3],headwater:[p[0]-p[2]-11,2.8,p[1]+.4,p[0]-p[2]-7,6,p[1]+8],grove:[12,2,-6,17,2.8,-1],clearing:[1,3,-13,1,2.4,-19],trees:[-11,3,8.5,-5,3.6,14],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],lotus:[p[0]+p[2]*.64,.1,p[1]+p[3]*.45,p[0]+p[2]*.95,2.4,p[1]+p[3]+1.6],maple:[-11,2.7,8.5,-4,3.1,13],ginkgo:[11,3,8.5,4,3.7,13]};const a=name==='river-focus'?riverFocus(p):targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){navigation.clear();const initial=style==='paradise'?'river-focus':'garden';cameraView(initial);$('camera-view').value=initial}reset();
+function cameraView(name='garden'){invalidateShadows();skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,2.25,-1,17.8,7.5,23.2],walk:[0,1.7,-2,2.6,2.2,13.5],pond:[p[0],.1,p[1],p[0]+3,4.5,p[1]+p[3]+3],waterfall:[p[0]-p[2]-.9,1.65,p[1]-.2,p[0]-p[2]+4.8,3.9,p[1]+6.3],headwater:[p[0]-p[2]-11,2.8,p[1]+.4,p[0]-p[2]-7,6,p[1]+8],grove:[12,2,-6,17,2.8,-1],clearing:[1,3,-13,1,2.4,-19],trees:[-11,3,8.5,-5,3.6,14],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],lotus:[p[0]+p[2]*.64,.1,p[1]+p[3]*.45,p[0]+p[2]*.95,2.4,p[1]+p[3]+1.6],maple:[-11,2.7,8.5,-4,3.1,13],ginkgo:[11,3,8.5,4,3.7,13]};const a=name==='river-focus'?riverFocus(p):targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update();rememberFocus(name)}function reset(){navigation.clear();const initial=style==='paradise'?'river-focus':'garden';cameraView(initial);$('camera-view').value=initial}reset();
 function mesh(g,m,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function beam(a,b,r1,r2,m,parent){const d=b.clone().sub(a),o=mesh(new T.CylinderGeometry(r2,r1,d.length(),8),m,parent);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
 const temp=new T.Object3D();
@@ -168,7 +185,7 @@ function adaptResolution(fps){
  renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);
  view.dataset.adaptiveScale=adaptiveScale.toFixed(2);invalidate();
 }
-let resizeKey='';function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const key=[w,h,devicePixelRatio,quality].join('|');if(key===resizeKey)return;resizeKey=key;invalidateShadows();seasonParticles.setQuality(quality);gardenEvents.setQuality(quality);adaptiveScale=1;slowWindows=fastWindows=0;baseRenderRatio=renderPixelRatio(w,h,devicePixelRatio,quality);const ratio=baseRenderRatio;renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);view.dataset.adaptiveScale='1.00';renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();skyExplorer.resize(w,h);renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
+let resizeKey='';function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const key=[w,h,devicePixelRatio,quality].join('|');if(key===resizeKey)return;resizeKey=key;invalidateShadows();seasonParticles.setQuality(quality);gardenEvents.setQuality(quality);adaptiveScale=1;slowWindows=fastWindows=0;baseRenderRatio=renderPixelRatio(w,h,devicePixelRatio,quality);const ratio=baseRenderRatio;renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);view.dataset.adaptiveScale='1.00';renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();refitFocus(w,h);skyExplorer.resize(w,h);renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
 let resizeFrame=0;const resizeObserver=new ResizeObserver(()=>{if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resize()})});resizeObserver.observe(view);
 document.querySelectorAll('[data-style]').forEach(b=>b.addEventListener('click',()=>{style=b.dataset.style;document.querySelectorAll('[data-style]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('saved').textContent='';build();cameraView($('camera-view').value)}));
 // Bangkok garden clock: automatic real time, manual preview, explicit lighting override.
