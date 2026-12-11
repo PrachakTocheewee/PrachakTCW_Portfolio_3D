@@ -23,7 +23,8 @@ export function forestSourceHill(x,z,p){
  const wx=p[0]-p[2]+.4,wz=p[1]-.2;
  const s=Math.max(0,Math.min(1,(wx-1.1-x)/4.8));
  const center=forestStreamPoint(wx,wz,.5,1-s),dx=x-center[0],dz=z-center[2];
- const envelope=Math.exp(-1*((dx/2.5)**2+(dz/2.3)**2));
+ const distance2=(dx/2.5)**2+(dz/2.3)**2;
+ const envelope=Math.exp(-distance2)*(1-smooth(4,9,distance2));
  const shoulder=.45*Math.exp(-1*((Math.abs(dz)-1.45)/.85)**2);
  return envelope*Math.max(0,center[1]-.23+shoulder);
 }
