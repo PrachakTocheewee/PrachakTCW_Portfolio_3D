@@ -152,7 +152,7 @@ function adaptResolution(fps){
  view.dataset.adaptiveScale=adaptiveScale.toFixed(2);invalidate();
 }
 let resizeKey='';function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const key=[w,h,devicePixelRatio,quality].join('|');if(key===resizeKey)return;resizeKey=key;invalidateShadows();seasonParticles.setQuality(quality);gardenEvents.setQuality(quality);adaptiveScale=1;slowWindows=fastWindows=0;baseRenderRatio=renderPixelRatio(w,h,devicePixelRatio,quality);const ratio=baseRenderRatio;renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);view.dataset.adaptiveScale='1.00';renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();skyExplorer.resize(w,h);renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
-const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(view);
+let resizeFrame=0;const resizeObserver=new ResizeObserver(()=>{if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;resize()})});resizeObserver.observe(view);
 document.querySelectorAll('[data-style]').forEach(b=>b.addEventListener('click',()=>{style=b.dataset.style;document.querySelectorAll('[data-style]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('saved').textContent='';build();cameraView($('camera-view').value)}));
 // Bangkok garden clock: automatic real time, manual preview, explicit lighting override.
 let clockMode='auto',previewDate=null,lightOverride=null;
