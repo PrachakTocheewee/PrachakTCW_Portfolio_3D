@@ -137,7 +137,20 @@ const modelOwner=world;view.dataset.models='fallback';if(real&&quality!=='Low'){
 view.dataset.realismTrees='fallback';if(real&&quality!=='Low')addRealismTrees(modelOwner,{quality,pond:p,isCurrent:()=>world===modelOwner&&!!modelOwner.parent&&!disposedEnvironment}).then(r=>{if(world===modelOwner&&modelOwner.parent){view.dataset.realismTrees=r.loaded+'/'+r.requested;view.dataset.realismTreeInstances=String(r.instances);view.dataset.realismTreeTriangles=String(r.triangles);invalidateShadows();}}).catch(e=>console.warn('Detailed trees fallback',e));
 photoReady().then(r=>{if(world===modelOwner){view.dataset.pbr=r.loaded+'/'+r.requested;invalidateShadows();}});updateMotion();applyLight();status.textContent=configs[style].name+' · live WebGL';}
 function applyLight(){invalidateShadows();pondSurface?.update(elapsed,night);wildlife?.update(elapsed,night);caustic.strength.value=night?.012:.075;skyUniforms.night.value=night?1:0;if(lighting){lighting.setNight(night,lanterns);usePhotoEnvironment();return;}scene.background=new T.Color(night?0x142b43:0xaccdd9);scene.fog=new T.Fog(night?0x142b43:0xaccdd9,26,68);hemi.color.set(night?0x8ca9d4:0xcce5ff);hemi.groundColor.set(night?0x454e55:0x777b45);scene.environmentIntensity=night?.09:.28;hemi.intensity=night?.55:1.12;sun.position.set(night?-10:-12,night?16:18,night?-21:10);sun.color.set(night?0xadc9ff:0xffe4b5);sun.intensity=night?.65:3.0;renderer.toneMappingExposure=night?.85:1.03;lanterns.forEach(({glow,lamp})=>{glow.emissiveIntensity=night?2:.1;lamp.intensity=night?6:0})}
-let resizeKey='';function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const key=[w,h,devicePixelRatio,quality].join('|');if(key===resizeKey)return;resizeKey=key;invalidateShadows();seasonParticles.setQuality(quality);gardenEvents.setQuality(quality);const ratio=renderPixelRatio(w,h,devicePixelRatio,quality);renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();skyExplorer.resize(w,h);renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
+// Medium balances visual detail with sustained frame rate; High stays at the selected ceiling.
+let adaptiveScale=1,slowWindows=0,fastWindows=0,baseRenderRatio=1;
+function adaptResolution(fps){
+ if(quality!=='Medium'||skyExplorer.active||!Number.isFinite(fps)){slowWindows=fastWindows=0;return;}
+ slowWindows=fps<28?slowWindows+1:0;fastWindows=fps>52?fastWindows+1:0;
+ let next=adaptiveScale;
+ if(slowWindows>=2){next=Math.max(.65,adaptiveScale-.10);slowWindows=fastWindows=0;}
+ else if(fastWindows>=3){next=Math.min(1,adaptiveScale+.05);slowWindows=fastWindows=0;}
+ if(Math.abs(next-adaptiveScale)<.001)return;
+ adaptiveScale=next;const ratio=baseRenderRatio*adaptiveScale;
+ renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);
+ view.dataset.adaptiveScale=adaptiveScale.toFixed(2);invalidate();
+}
+let resizeKey='';function resize(){const w=view.clientWidth,h=view.clientHeight;if(w<=0||h<=0)return;const key=[w,h,devicePixelRatio,quality].join('|');if(key===resizeKey)return;resizeKey=key;invalidateShadows();seasonParticles.setQuality(quality);gardenEvents.setQuality(quality);adaptiveScale=1;slowWindows=fastWindows=0;baseRenderRatio=renderPixelRatio(w,h,devicePixelRatio,quality);const ratio=baseRenderRatio;renderer.setPixelRatio(ratio);view.dataset.renderRatio=ratio.toFixed(3);view.dataset.adaptiveScale='1.00';renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();skyExplorer.resize(w,h);renderer.shadowMap.enabled=quality!=='Low';lighting?.setQuality(quality);}
 const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(view);
 document.querySelectorAll('[data-style]').forEach(b=>b.addEventListener('click',()=>{style=b.dataset.style;document.querySelectorAll('[data-style]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('saved').textContent='';build();cameraView($('camera-view').value)}));
 // Bangkok garden clock: automatic real time, manual preview, explicit lighting override.
@@ -217,7 +230,7 @@ renderer.setAnimationLoop(now=>{
  const visible=!document.hidden&&!contextLost&&canvasVisible;
  const motionState=contextLost?'context-lost':!visible?'offscreen':playing?'running':'paused';if(view.dataset.motionState!==motionState)view.dataset.motionState=motionState;
  const activeDt=activeClock.sample(now,visible,playing); // Absolute-time animation must not slow down below 10 FPS.
- if(!visible){measureStart=now;frames=0;wasHidden=true;return;}
+ if(!visible){measureStart=now;frames=0;wasHidden=true;slowWindows=fastWindows=0;return;}
  if(wasHidden){wasHidden=false;invalidate();}
  if(playing)updateEvents(activeDt);
  if(skyExplorer.active&&view.dataset.skyExplorer==='on')journal.discover('sky');
@@ -237,8 +250,8 @@ renderer.setAnimationLoop(now=>{
  // Renderer counters describe the completed frame; object counts are not VRAM bytes.
  if(renderedFrames===1||!playing||now-measureStart>=2000){const info=renderer.info;view.dataset.renderStats=JSON.stringify({scope:'all render passes per frame',calls:info.render.calls,triangles:info.render.triangles,points:info.render.points,renderSubmitMs:Math.round(renderSubmitMs*100)/100,geometries:info.memory.geometries,textures:info.memory.textures,pixelRatio:renderer.getPixelRatio(),width:renderer.domElement.width,height:renderer.domElement.height});}
  const detail=(view.dataset.pbr?' · PBR '+view.dataset.pbr:'')+(view.dataset.hdri==='on'&&!night?' · HDRI':'')+' · Models '+view.dataset.models;
- if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;}
- else if(now-measureStart>=2000){status.textContent=configs[style].name+' · '+quality+' · '+Math.round(frames*1000/(now-measureStart))+' FPS'+detail;measureStart=now;frames=0;}
+ if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;slowWindows=fastWindows=0;}
+ else if(now-measureStart>=2000){const fps=frames*1000/(now-measureStart);status.textContent=configs[style].name+' · '+quality+' · '+Math.round(fps)+' FPS'+(adaptiveScale<.999?' · Adaptive '+Math.round(adaptiveScale*100)+'%':'')+detail;adaptResolution(fps);measureStart=now;frames=0;}
 });
 window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);viewportObserver.disconnect();resizeObserver.disconnect();document.removeEventListener('visibilitychange',visibilityChanged);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
 renderer.domElement.addEventListener('garden-review-frame',invalidate);
