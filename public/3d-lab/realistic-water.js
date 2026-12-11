@@ -129,10 +129,44 @@ function koiSwimRoute(t,index,phase,rx,rz){
   y:-.33-.022*(index%3)+.016*Math.sin(t*(.46+index*.035)+phase),
   yaw:-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx+.36*Math.cos(wave))};
 }
+// Waterfall gate choreography inspired by the approved 2D encounter.
+const GATE_APPROACH=6,GATE_MORPH=5.2,GATE_CIRCUIT=10,GATE_DEPART=10;
+const GATE_DURATION=GATE_APPROACH+GATE_MORPH+GATE_CIRCUIT+GATE_DEPART;
+const gateClamp=x=>Math.max(0,Math.min(1,x));
+const gateEase=x=>{const v=gateClamp(x);return v*v*(3-2*v)};
+function gateFlight(age){
+ const orbit=gateClamp((age-GATE_APPROACH-GATE_MORPH)/GATE_CIRCUIT);
+ const depart=gateEase((age-GATE_APPROACH-GATE_MORPH-GATE_CIRCUIT)/GATE_DEPART);
+ const a=2*Math.PI*gateEase(orbit);
+ return {x:4.3*(1-Math.cos(a))+12*depart,y:2.5*gateEase(orbit*4)+.30*Math.sin(a)**2+11*depart,z:2.6*Math.sin(a)-7*depart};
+}
+function gateSequence(age){
+ const morph=Math.max(0,age-GATE_APPROACH),fly=age-GATE_APPROACH-GATE_MORPH;
+ const base=dragonPose(Math.min(GATE_MORPH,morph));
+ return {morph,approach:gateEase(age/GATE_APPROACH),pose:{...base,replacement:gateEase((fly-1)/3),scale:1-gateEase((age-GATE_DURATION+2)/2)},stage:age<GATE_APPROACH?'Swimming to waterfall':morph<2.8?'Emerging at waterfall':fly<0?'Transforming at waterfall':fly<GATE_CIRCUIT?'Circling the garden':'Ascending into the sky'};
+}
+function createDragonAura(parent,quality){
+ const root=new T.Group();root.name='Dragon guardian aura';root.visible=false;parent.add(root);
+ const count=quality==='High'?96:quality==='Low'?32:60,positions=new Float32Array(count*3),geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.BufferAttribute(positions,3));
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{tint:{value:new T.Color(0xffdca3)},strength:{value:0}},vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(85./max(1.,-mv.z),2.,18.);}',fragmentShader:'uniform vec3 tint;uniform float strength;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(tint,strength*pow(max(0.,1.-r),2.));}'});
+ const sparks=new T.Points(geo,mat);sparks.frustumCulled=false;sparks.renderOrder=10;root.add(sparks);
+ const light=new T.PointLight(0xffdca3,0,6,2);root.add(light);
+ function update(t,age,seq,phase,color){
+  const intensity=gateEase((age-GATE_APPROACH+.45)/1.9)*(1-gateEase((age-GATE_DURATION+3)/3));
+  root.visible=intensity>.001;if(!root.visible){light.intensity=0;return;}
+  mat.uniforms.tint.value.set(color).lerp(new T.Color(0xfff5df),.48);mat.uniforms.strength.value=.52*intensity;
+  light.color.copy(mat.uniforms.tint.value);light.intensity=quality==='Low'?0:3.2*intensity;light.position.set(...dragonVertex(.34,.15,koiSwimSway(.34,t,phase),seq.pose,t));
+  for(let i=0;i<count;i++){const x=.40-.83*((i*.61803398875+t*.12)%1),a=i*2.399963+t*1.8,r=.16+.12*Math.sin(i*1.7+t*.8)**2;
+   const v=dragonVertex(x,Math.cos(a)*r,koiSwimSway(x,t,phase)+Math.sin(a)*r,seq.pose,t);positions.set(v,i*3);}
+  geo.attributes.position.needsUpdate=true;
+ }
+ return {root,update,stop(){root.visible=false;light.intensity=0;parent.add(root)}};
+}
 export function buildKoiSchool(parent,p,quality){
  const group=new T.Group();group.name='Eight submerged koi';parent.add(group);
  const variants=koiVariants;
- let encounter=null,nextDragon=0;const splash=createEmergenceSplash(group,quality);
+ let encounter=null,nextDragon=0;const splash=createEmergenceSplash(group,quality),aura=createDragonAura(group,quality);
  const fish=[],segments=quality==='Low'?16:quality==='High'?40:28,rings=quality==='Low'?12:quality==='High'?20:16;
  for(let i=0;i<variants.length;i++){
   const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
@@ -175,21 +209,25 @@ export function buildKoiSchool(parent,p,quality){
   const features=createDragonFeatures(patchHex,i);g.add(features.group);const appendages=createDragonAppendages(patchHex,i);g.add(appendages.root);
   fish.push({g,body,geo,rest:Float32Array.from(positions),tail,fins,attachments,features,appendages,...koiOrbit(i,variants.length),name});
  }
- function clearEncounter(){if(!encounter)return;splash.stop();encounter.replacement.removeFromParent();encounter.replacementGeometry.dispose();fish[encounter.index].g.scale.setScalar(1);encounter=null;}
+ function clearEncounter(){if(!encounter)return;splash.stop();aura.stop();encounter.replacement.removeFromParent();encounter.replacementGeometry.dispose();fish[encounter.index].g.scale.setScalar(1);encounter=null;}
  function update(t){
-  if(encounter&&dragonPose(t-encounter.start).done)clearEncounter();
-  if(encounter)splash.update(t-encounter.start);
+  if(encounter&&t-encounter.start>=GATE_DURATION)clearEncounter();
+  if(encounter)splash.update(Math.max(0,t-encounter.start-GATE_APPROACH));
   for(let i=0;i<fish.length;i++){
    const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],rx=p[2]*radiusX,rz=p[3]*radiusZ,route=koiSwimRoute(t,i,phase,rx,rz),a=route.angle;
    g.position.set(p[0]+route.x,route.y,p[1]+route.z);
    g.rotation.y=route.yaw;
-   const pose=encounter?.index===i?dragonPose(t-encounter.start):null,attr=geo.attributes.position;
+   const age=encounter?.index===i?t-encounter.start:0,seq=encounter?.index===i?gateSequence(age):null,pose=seq?.pose||null,attr=geo.attributes.position;
    g.scale.setScalar(1);
    if(pose){
     // Replacement is a distinct visible object during flight, with its own undeformed body.
     const replacement=encounter.replacement;replacement.position.copy(g.position);replacement.rotation.copy(g.rotation);replacement.visible=pose.replacement>.001;replacement.scale.setScalar(Math.max(.001,pose.replacement));
     if(replacement.visible){const a=encounter.replacementGeometry.attributes.position;for(let j=0;j<a.count;j++){const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2];a.setXYZ(j,x,y,z+koiSwimSway(x,t,phase))}a.needsUpdate=true;encounter.replacementGeometry.computeVertexNormals();for(const {o,rest:r} of encounter.attachments)o.position.set(r.x,r.y,r.z+koiSwimSway(r.x,t,phase));encounter.tail.rotation.y=koiTailYaw(t,phase);encounter.fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}
-    encounter.stage=pose.stage;const delta=dragonFlight(pose,a);g.position.x+=delta.x;g.position.y+=delta.y;g.position.z+=delta.z;g.scale.setScalar(Math.max(.001,pose.scale));
+    encounter.stage=seq.stage;const gateX=p[0]-p[2]+1.72,gateZ=p[1]-.2,delta=gateFlight(age),blend=seq.approach;
+    g.position.x=T.MathUtils.lerp(g.position.x,gateX,blend)+delta.x;g.position.z=T.MathUtils.lerp(g.position.z,gateZ,blend)+delta.z;g.position.y=T.MathUtils.lerp(g.position.y,-.33,blend)+delta.y;
+    const headingBlend=gateEase((age-GATE_APPROACH-GATE_MORPH)/1.5),future=gateFlight(age+.025),past=gateFlight(age-.025),vx=future.x-past.x,vz=future.z-past.z,flyYaw=Math.hypot(vx,vz)>.00001?-Math.atan2(vz,vx):Math.PI;
+    const gateYaw=Math.PI+Math.atan2(Math.sin(flyYaw-Math.PI),Math.cos(flyYaw-Math.PI))*headingBlend;
+    g.rotation.y=route.yaw+Math.atan2(Math.sin(gateYaw-route.yaw),Math.cos(gateYaw-route.yaw))*blend;g.scale.setScalar(Math.max(.001,pose.scale));aura.update(t,age,seq,phase,variants[i][2]);
    }
    for(let j=0;j<attr.count;j++){
     const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2],sway=koiSwimSway(x,t,phase);
@@ -207,7 +245,7 @@ export function buildKoiSchool(parent,p,quality){
    }else{tail.rotation.set(0,koiTailYaw(t,phase),0);}
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
    if(pose){features.group.position.set(...dragonVertex(.38,.035,koiSwimSway(.38,t,phase),pose,t));features.group.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(...dragonSpineTangent(.38,pose,t,phase)));}
-   features.update(t,pose?.details||0);appendages.update(t,encounter?.index===i?t-encounter.start:0,pose,phase);
+   features.update(t,pose?.details||0);appendages.update(t,seq?.morph||0,pose,phase);
   }
  }
  function triggerDragon(t,selection=null){
@@ -216,7 +254,7 @@ export function buildKoiSchool(parent,p,quality){
   const replacementGeometry=source.geo.clone();replacementGeometry.attributes.position.array.set(source.rest);replacementGeometry.attributes.position.needsUpdate=true;replacementGeometry.computeVertexNormals();
   const clones=new Map();for(const o of source.g.children){if(o===source.features.group||o===source.appendages.root)continue;const copy=o.clone(true);if(o===source.body)copy.geometry=replacementGeometry;const rest=source.attachments.find(a=>a.o===o)?.rest;if(rest)copy.position.copy(rest);replacement.add(copy);clones.set(o,copy);}
   const tail=clones.get(source.tail),tailRest=source.attachments.find(a=>a.o===source.tail).rest.clone(),fins=source.fins.map(({f,sign})=>({f:clones.get(f),sign}));
-  group.add(replacement);splash.start(source.g.position.x+.4*Math.cos(source.g.rotation.y),source.g.position.z-.4*Math.sin(source.g.rotation.y));encounter={index,start:t,replacement,replacementGeometry,tail,tailRest,fins,attachments:source.attachments.map(({o,rest})=>({o:clones.get(o),rest})),stage:'Emerging'};return true;
+  group.add(replacement);source.g.add(aura.root);splash.start(p[0]-p[2]+1.32,p[1]-.2);encounter={index,start:t,replacement,replacementGeometry,tail,tailRest,fins,attachments:source.attachments.map(({o,rest})=>({o:clones.get(o),rest})),stage:'Swimming to waterfall'};return true;
  }
  function cancelDragon(t){clearEncounter();update(t)}
  function dragonState(){return encounter?{active:true,name:fish[encounter.index].name,stage:encounter.stage}:{active:false,name:'',stage:'idle'}}
