@@ -100,7 +100,17 @@ async function loadPhotoEnvironment(){
 loadPhotoEnvironment();
 try{lighting=createRealisticLighting({renderer,scene,sun,hemi,quality,legacySky:skyMesh});}catch(e){console.warn('Enhanced lighting unavailable',e);}
 
-function cameraView(name='garden'){invalidateShadows();skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,2.25,-1,17.8,7.5,23.2],walk:[0,1.7,-2,2.6,2.2,13.5],pond:[p[0],.1,p[1],p[0]+3,4.5,p[1]+p[3]+3],waterfall:[p[0]-p[2]-.9,1.65,p[1]-.2,p[0]-p[2]+4.8,3.9,p[1]+6.3],headwater:[p[0]-p[2]-11,2.8,p[1]+.4,p[0]-p[2]-7,6,p[1]+8],grove:[12,2,-6,17,2.8,-1],clearing:[1,3,-13,1,2.4,-19],trees:[-11,3,8.5,-5,3.6,14],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],lotus:[p[0]+p[2]*.64,.1,p[1]+p[3]*.45,p[0]+p[2]*.95,2.4,p[1]+p[3]+1.6],maple:[-11,2.7,8.5,-4,3.1,13],ginkgo:[11,3,8.5,4,3.7,13]};const a=targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){navigation.clear();cameraView('garden');$('camera-view').value='garden'}reset();
+// The river extends upstream beyond the cascade. Look along it from the pond bank.
+function riverFocus(pond) {
+ const [x,z,radius] = pond;
+ const targetX = x - radius - 2;
+ const aspect = view.clientWidth / Math.max(view.clientHeight,1);
+ const distanceScale = Math.min(1.8, Math.max(1, 1.35 / Math.max(aspect,.5)));
+ return [targetX,1.25,z-.5,targetX+15*distanceScale,1.25+8*distanceScale,z-.5+12*distanceScale];
+}
+const focusOption = new Option('Focus · river to koi pond','river-focus');
+$('camera-view').add(focusOption,0);
+function cameraView(name='garden'){invalidateShadows();skyExplorer.close();const p=configs[style].pond;const targets={garden:[0,2.25,-1,17.8,7.5,23.2],walk:[0,1.7,-2,2.6,2.2,13.5],pond:[p[0],.1,p[1],p[0]+3,4.5,p[1]+p[3]+3],waterfall:[p[0]-p[2]-.9,1.65,p[1]-.2,p[0]-p[2]+4.8,3.9,p[1]+6.3],headwater:[p[0]-p[2]-11,2.8,p[1]+.4,p[0]-p[2]-7,6,p[1]+8],grove:[12,2,-6,17,2.8,-1],clearing:[1,3,-13,1,2.4,-19],trees:[-11,3,8.5,-5,3.6,14],path:[0,.4,9,1.8,1.7,12.5],bridge:[p[0],.9,p[1],p[0]+4,3.4,p[1]+6.5],lotus:[p[0]+p[2]*.64,.1,p[1]+p[3]*.45,p[0]+p[2]*.95,2.4,p[1]+p[3]+1.6],maple:[-11,2.7,8.5,-4,3.1,13],ginkgo:[11,3,8.5,4,3.7,13]};const a=name==='river-focus'?riverFocus(p):targets[name]||targets.garden;controls.minDistance=name==='garden'?7:2.4;controls.target.set(...a.slice(0,3));camera.position.set(...a.slice(3));controls.update()}function reset(){navigation.clear();const initial=style==='paradise'?'river-focus':'garden';cameraView(initial);$('camera-view').value=initial}reset();
 function mesh(g,m,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function beam(a,b,r1,r2,m,parent){const d=b.clone().sub(a),o=mesh(new T.CylinderGeometry(r2,r1,d.length(),8),m,parent);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o}
 const temp=new T.Object3D();
@@ -257,7 +267,7 @@ renderer.setAnimationLoop(now=>{
  if(!renderBudget.consume({playing,visible:true}))return;
  if(playing){
   elapsed+=activeDt;
-  const eligible=style==='paradise'&&!skyExplorer.active&&['pond','garden'].includes($('camera-view').value)&&$('rare-dragon').checked&&!!koiSchool;
+  const eligible=style==='paradise'&&!skyExplorer.active&&['pond','garden','river-focus'].includes($('camera-view').value)&&$('rare-dragon').checked&&!!koiSchool;
   const activeEvent=eventSchedule.snapshot().active,manualDragon=!!koiSchool?.dragonState().active&&!naturalDragon;
   if(rareDragonClock.tick(activeDt,{eligible:eligible&&!activeEvent?.preview&&!manualDragon,busy:!!activeEvent||!!koiSchool?.dragonState().active})){naturalDragon=koiSchool.triggerDragon(elapsed);syncDragonControl();}
   const previousDragon=koiSchool?.dragonState();updateMotion();
