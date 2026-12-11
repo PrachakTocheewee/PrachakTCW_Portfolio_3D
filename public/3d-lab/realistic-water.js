@@ -9,6 +9,7 @@ import {CASCADE_LANES,braidedPoint,boulderGap} from './braided-cascade-profile.j
 import {buildCascadeCliff} from './cascade-cliff.js';
 import {photoMaterial} from './photo-materials.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
+import {koiSwimRoute} from './koi-swim-profile.js';
 import {dragonPose,dragonVertex,dragonFlight,dragonSpineTangent,koiSwimSway,koiTailYaw,chooseDragonIndex} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
 import {createDragonAppendages,createEmergenceSplash} from './dragon-appendages.js';
@@ -145,14 +146,6 @@ function koiBodyRadius(u,index){
  const blend=Math.pow(Math.sin(Math.PI*u),4);
  return [r*(1+(width-1)*blend),r*.84*(1+(height-1)*blend)];
 }
-function koiSwimRoute(t,index,phase,rx,rz){
- // Smooth bursts of speed and shallow depth changes, with true path tangent.
- const rate=.19+index*.009,a=t*rate+phase+.11*Math.sin(t*.42+phase);
- const wave=a*3+phase;
- return {angle:a,x:Math.cos(a)*rx+.12*Math.sin(wave),z:Math.sin(a)*rz,
-  y:-.33-.022*(index%3)+.016*Math.sin(t*(.46+index*.035)+phase),
-  yaw:-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx+.36*Math.cos(wave))};
-}
 // Waterfall gate choreography inspired by the approved 2D encounter.
 const GATE_APPROACH=6,GATE_MORPH=5.2,GATE_CIRCUIT=10,GATE_DEPART=10;
 const GATE_DURATION=GATE_APPROACH+GATE_MORPH+GATE_CIRCUIT+GATE_DEPART;
@@ -238,9 +231,10 @@ export function buildKoiSchool(parent,p,quality){
   if(encounter&&t-encounter.start>=GATE_DURATION)clearEncounter();
   if(encounter)splash.update(Math.max(0,t-encounter.start-GATE_APPROACH));
   for(let i=0;i<fish.length;i++){
-   const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],rx=p[2]*radiusX,rz=p[3]*radiusZ,route=koiSwimRoute(t,i,phase,rx,rz),a=route.angle;
+   const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],rx=p[2]*radiusX*.82,rz=p[3]*radiusZ*.82,route=koiSwimRoute(t,i,phase,rx,rz),a=route.angle;
    g.position.set(p[0]+route.x,koiDepthY(p[0]+route.x,p[1]+route.z,p,i,t,phase),p[1]+route.z);
    g.rotation.y=route.yaw;
+   const swimTime=t*(.82+.12*Math.sin(phase));
    const age=encounter?.index===i?t-encounter.start:0,seq=encounter?.index===i?gateSequence(age):null,pose=seq?.pose||null,attr=geo.attributes.position;
    g.scale.setScalar(1);
    if(pose){
@@ -254,11 +248,11 @@ export function buildKoiSchool(parent,p,quality){
     g.rotation.y=route.yaw+Math.atan2(Math.sin(gateYaw-route.yaw),Math.cos(gateYaw-route.yaw))*blend;g.scale.setScalar(Math.max(.001,pose.scale));aura.update(t,age,seq,phase,variants[i][2]);
    }
    for(let j=0;j<attr.count;j++){
-    const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2],sway=koiSwimSway(x,t,phase);
+    const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2],sway=koiSwimSway(x,pose?t:swimTime,phase);
     if(pose)attr.setXYZ(j,...dragonVertex(x,y,z+sway,pose,t));else attr.setXYZ(j,x,y,z+sway);
    }
    attr.needsUpdate=true;geo.computeVertexNormals();
-   for(const {o,rest:r} of attachments){const z=r.z+koiSwimSway(r.x,t,phase);const isFace=r.x>.24;const isFin=o===tail||fins.some(f=>f.f===o)||o.geometry?.type==='ShapeGeometry';o.visible=!(pose&&pose.details>.86&&(isFace||isFin));if(pose)o.position.set(...dragonVertex(r.x,r.y,z,pose,t));else o.position.set(r.x,r.y,z)}
+   for(const {o,rest:r} of attachments){const z=r.z+koiSwimSway(r.x,pose?t:swimTime,phase);const isFace=r.x>.24;const isFin=o===tail||fins.some(f=>f.f===o)||o.geometry?.type==='ShapeGeometry';o.visible=!(pose&&pose.details>.86&&(isFace||isFin));if(pose)o.position.set(...dragonVertex(r.x,r.y,z,pose,t));else o.position.set(r.x,r.y,z)}
    // Align the tail fin with the deformed spine, including vertical emergence.
    if(pose){
     const x0=-.44,x1=-.43;
@@ -266,7 +260,7 @@ export function buildKoiSchool(parent,p,quality){
     const a1=dragonVertex(x1,0,koiSwimSway(x1,t,phase),pose,t);
     const tangent=new T.Vector3(a1[0]-a0[0],a1[1]-a0[1],a1[2]-a0[2]).normalize();
     tail.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),tangent);
-   }else{tail.rotation.set(0,koiTailYaw(t,phase),0);}
+   }else{tail.rotation.set(0,koiTailYaw(swimTime,phase),0);}
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
    if(pose){features.group.position.set(...dragonVertex(.34,.025,koiSwimSway(.34,t,phase),pose,t));features.group.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(...dragonSpineTangent(.38,pose,t,phase)));}
    features.update(t,pose?.details||0);appendages.update(t,seq?.morph||0,pose,phase);
