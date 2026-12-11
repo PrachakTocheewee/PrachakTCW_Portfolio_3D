@@ -101,6 +101,27 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
  * Coordinates match garden.js pond: surface -.055, floor -.63. update accepts elapsed seconds.
  * Caller may dispose via world traversal OR call dispose(), not both.
  */
+// Individual art-directed body and fin proportions; keep the head and tail
+// anchors fixed so the shared dragon deformation stays attached.
+const koiBodyProfiles=[
+ [1.06,1.04,1.02,1.00],[.98,1.02,.96,1.04],[1.12,1.08,1.04,1.08],
+ [.94,.97,1.08,.94],[.88,.91,1.50,1.45],[1.03,1.00,.99,1.01],
+ [1.10,1.06,1.06,1.06],[.92,.96,1.10,.96]
+];
+function koiBodyRadius(u,index){
+ const [width,height]=koiBodyProfiles[index];
+ const r=.155*Math.pow(Math.sin(Math.PI*u),.72)*(.60+.52*u)+.022*Math.pow(1-u,8);
+ const blend=Math.pow(Math.sin(Math.PI*u),4);
+ return [r*(1+(width-1)*blend),r*.84*(1+(height-1)*blend)];
+}
+function koiSwimRoute(t,index,phase,rx,rz){
+ // Smooth bursts of speed and shallow depth changes, with true path tangent.
+ const rate=.19+index*.009,a=t*rate+phase+.11*Math.sin(t*.42+phase);
+ const wave=a*3+phase;
+ return {angle:a,x:Math.cos(a)*rx+.12*Math.sin(wave),z:Math.sin(a)*rz,
+  y:-.33-.022*(index%3)+.016*Math.sin(t*(.46+index*.035)+phase),
+  yaw:-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx+.36*Math.cos(wave))};
+}
 export function buildKoiSchool(parent,p,quality){
  const group=new T.Group();group.name='Eight submerged koi';parent.add(group);
  const variants=koiVariants;
@@ -109,8 +130,8 @@ export function buildKoiSchool(parent,p,quality){
  for(let i=0;i<variants.length;i++){
   const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
   const positions=[],colors=[],indices=[],base=new T.Color(baseHex),patch=new T.Color(patchHex),dark=new T.Color(0x29353a);
-  for(let j=0;j<=segments;j++){const u=j/segments,x=-.44+.87*u,r=.155*Math.pow(Math.sin(Math.PI*u),.72)*(.60+.52*u)+.022*Math.pow(1-u,8);
-   for(let k=0;k<=rings;k++){const a=k/rings*Math.PI*2,y=Math.cos(a)*r*.84,z=Math.sin(a)*r;positions.push(x,y,z);
+  for(let j=0;j<=segments;j++){const u=j/segments,x=-.44+.87*u,[width,height]=koiBodyRadius(u,i);
+   for(let k=0;k<=rings;k++){const a=k/rings*Math.PI*2,y=Math.cos(a)*height,z=Math.sin(a)*width;positions.push(x,y,z);
     const n=Math.sin(x*21+i*1.7+Math.sin(a*3)*1.5)+.52*Math.cos(x*39-a*2+i),c=base.clone().lerp(patch,T.MathUtils.smoothstep(n,.12,.65)*T.MathUtils.smoothstep(y,-.08,.025));
     if(i===1&&n<-.95&&y>0)c.lerp(dark,.85);if(i===3||i===7)c.copy(base).lerp(patch,1-T.MathUtils.smoothstep(y,-.10,-.035));if(i===7&&y>.055)c.lerp(dark,.35+.25*Math.cos(x*65));if(i===6)c.copy(base).lerp(patch,.12+.35*T.MathUtils.smoothstep(y,0,.12));
     const scale=.88+.12*Math.cos(x*145+Math.cos(a*16)*2.3);c.multiplyScalar(scale*(.84+.16*T.MathUtils.smoothstep(y,-.12,.08)));colors.push(c.r,c.g,c.b);
@@ -132,8 +153,8 @@ export function buildKoiSchool(parent,p,quality){
     diffuseColor.rgb*=1.-line*mask*.18;`);
   };const body=new T.Mesh(geo,skin);body.frustumCulled=false;g.add(body);
   const finMat=new T.MeshPhysicalMaterial({color:baseHex,side:T.DoubleSide,transparent:true,opacity:.84,roughness:.5,depthWrite:false});
-  const tail=new T.Group();tail.position.x=-.44;g.add(tail);const tailShape=new T.Shape();tailShape.moveTo(0,0);tailShape.quadraticCurveTo(-.14,.065,-.32,.16);tailShape.quadraticCurveTo(-.23,.025,-.20,0);tailShape.quadraticCurveTo(-.23,-.025,-.32,-.16);tailShape.quadraticCurveTo(-.14,-.065,0,0);const tailMesh=new T.Mesh(new T.ShapeGeometry(tailShape,16),finMat);tailMesh.scale.x=i===4?1.5:1;tail.add(tailMesh);
-  const fins=[];for(const sign of [-1,1]){const f=new T.Group();f.position.set(.065,-.035,sign*.105);g.add(f);const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.05,.17,-.27,.22);sh.quadraticCurveTo(-.18,.04,0,0);const m=new T.Mesh(new T.ShapeGeometry(sh,12),finMat);m.rotation.x=sign*Math.PI/2;m.scale.setScalar(i===4?1.45:1);f.add(m);fins.push({f,sign});const eye=new T.Mesh(new T.SphereGeometry(.016,10,8),new T.MeshStandardMaterial({color:0x172326,roughness:.2}));eye.position.set(.32,.035,sign*.072);g.add(eye)}
+  const tail=new T.Group();tail.position.x=-.44;g.add(tail);const tailShape=new T.Shape();tailShape.moveTo(0,0);tailShape.quadraticCurveTo(-.14,.065,-.32,.16);tailShape.quadraticCurveTo(-.23,.025,-.20,0);tailShape.quadraticCurveTo(-.23,-.025,-.32,-.16);tailShape.quadraticCurveTo(-.14,-.065,0,0);const tailMesh=new T.Mesh(new T.ShapeGeometry(tailShape,16),finMat);tailMesh.scale.x=koiBodyProfiles[i][2];tail.add(tailMesh);
+  const fins=[];for(const sign of [-1,1]){const f=new T.Group();f.position.set(.065,-.035,sign*.105);g.add(f);const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.05,.17,-.27,.22);sh.quadraticCurveTo(-.18,.04,0,0);const m=new T.Mesh(new T.ShapeGeometry(sh,12),finMat);m.rotation.x=sign*Math.PI/2;m.scale.setScalar(koiBodyProfiles[i][3]);f.add(m);fins.push({f,sign});const eye=new T.Mesh(new T.SphereGeometry(.016,10,8),new T.MeshStandardMaterial({color:0x172326,roughness:.2}));eye.position.set(.32,.035,sign*.072);g.add(eye)}
   // Small paired barbels and a recessed mouth give the koi a recognisable head.
   const mouthMat=new T.MeshStandardMaterial({color:0x59483e,roughness:.72});
   const mouth=new T.Mesh(new T.SphereGeometry(1,12,8),mouthMat);mouth.position.set(.416,-.022,0);mouth.scale.set(.018,.013,.039);g.add(mouth);
@@ -152,9 +173,9 @@ export function buildKoiSchool(parent,p,quality){
   if(encounter&&dragonPose(t-encounter.start).done)clearEncounter();
   if(encounter)splash.update(t-encounter.start);
   for(let i=0;i<fish.length;i++){
-   const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],a=t*(.19+i*.009)+phase,rx=p[2]*radiusX,rz=p[3]*radiusZ,wobble=.12*Math.sin(a*3+phase);
-   g.position.set(p[0]+Math.cos(a)*rx+wobble,-.255+.012*Math.sin(t*.55+phase),p[1]+Math.sin(a)*rz);
-   g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx-.36*Math.cos(a*3+phase));
+   const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],rx=p[2]*radiusX,rz=p[3]*radiusZ,route=koiSwimRoute(t,i,phase,rx,rz),a=route.angle;
+   g.position.set(p[0]+route.x,route.y,p[1]+route.z);
+   g.rotation.y=route.yaw;
    const pose=encounter?.index===i?dragonPose(t-encounter.start):null,attr=geo.attributes.position;
    g.scale.setScalar(1);
    if(pose){
