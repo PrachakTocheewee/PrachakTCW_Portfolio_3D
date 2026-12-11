@@ -36,3 +36,5 @@ html[data-embedded='true'] .garden-primary-controls{gap:6px}
  .canvas-camera-toolbar{position:absolute;right:10px;top:44px;z-index:4;display:flex;align-items:center;gap:6px;max-width:calc(100% - 20px);}.canvas-camera-toolbar select,.canvas-reset{min-width:0;padding:7px 10px;font-size:12px;background:var(--bg);color:var(--text);}.canvas-camera-toolbar select{max-width:min(48vw,190px)}
 .navigation-hint{font-size:12px;color:var(--muted);max-width:250px;line-height:1.45}
 #viewport canvas:focus-visible{outline:2px solid #8dc7ed;outline-offset:-3px}
+
+.animal-notice{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);z-index:4;max-width:85%;padding:6px 12px;border-radius:8px;background:var(--bg);color:var(--text);font-size:13px;pointer-events:none;text-align:center}.animal-notice[hidden]{display:none}

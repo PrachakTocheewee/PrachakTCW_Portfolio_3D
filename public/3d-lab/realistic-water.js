@@ -1,3 +1,4 @@
+import {markAnimal,reactAnimal,reactionPulse,findAnimal,visibleInTree} from './animal-reaction.js';
 import * as T from 'three';
 import {pondBedY,koiDepthY,forestStreamPoint} from './forest-water-profile.js';
 import {pondBasinGeometry} from './pond-basin.js';
@@ -186,7 +187,7 @@ export function buildKoiSchool(parent,p,quality){
  let encounter=null,nextDragon=0;const splash=createEmergenceSplash(group,quality),aura=createDragonAura(group,quality);
  const fish=[],segments=quality==='Low'?16:quality==='High'?40:28,rings=quality==='Low'?12:quality==='High'?20:16;
  for(let i=0;i<variants.length;i++){
-  const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;group.add(g);
+  const [name,baseHex,patchHex]=variants[i],g=new T.Group();g.name=name;markAnimal(g,'koi',name);group.add(g);
   const positions=[],colors=[],indices=[],base=new T.Color(baseHex),patch=new T.Color(patchHex),dark=new T.Color(0x29353a);
   for(let j=0;j<=segments;j++){const u=j/segments,x=-.44+.87*u,[width,height]=koiBodyRadius(u,i);
    for(let k=0;k<=rings;k++){const a=k/rings*Math.PI*2,y=Math.cos(a)*height,z=Math.sin(a)*width;positions.push(x,y,z);
@@ -233,7 +234,7 @@ export function buildKoiSchool(parent,p,quality){
   for(let i=0;i<fish.length;i++){
    const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],rx=p[2]*radiusX*.82,rz=p[3]*radiusZ*.82,route=koiSwimRoute(t,i,phase,rx,rz),a=route.angle;
    g.position.set(p[0]+route.x,koiDepthY(p[0]+route.x,p[1]+route.z,p,i,t,phase),p[1]+route.z);
-   g.rotation.y=route.yaw;
+   g.rotation.y=route.yaw;if(encounter?.index!==i){const pulse=reactionPulse(g,t,-1,4);g.position.y=T.MathUtils.lerp(g.position.y,-.16,pulse*.75);g.rotation.z=.06*pulse*Math.sin(t*4);}
    const swimTime=t*(.82+.12*Math.sin(phase));
    const age=encounter?.index===i?t-encounter.start:0,seq=encounter?.index===i?gateSequence(age):null,pose=seq?.pose||null,attr=geo.attributes.position;
    g.scale.setScalar(1);
@@ -268,7 +269,7 @@ export function buildKoiSchool(parent,p,quality){
  }
  function triggerDragon(t,selection=null){
   if(encounter)return false;const choice=chooseDragonIndex(selection,nextDragon,fish.length);if(!choice)return false;nextDragon=choice.next;const index=choice.index,source=fish[index];
-  const replacement=new T.Group();replacement.name=source.name+' replacement koi';replacement.visible=false;
+  const replacement=new T.Group();replacement.name=source.name+' replacement koi';markAnimal(replacement,'koi',source.name);replacement.visible=false;
   const replacementGeometry=source.geo.clone();replacementGeometry.attributes.position.array.set(source.rest);replacementGeometry.attributes.position.needsUpdate=true;replacementGeometry.computeVertexNormals();
   const clones=new Map();for(const o of source.g.children){if(o===source.features.group||o===source.appendages.root)continue;const copy=o.clone(true);if(o===source.body)copy.geometry=replacementGeometry;const rest=source.attachments.find(a=>a.o===o)?.rest;if(rest)copy.position.copy(rest);replacement.add(copy);clones.set(o,copy);}
   const tail=clones.get(source.tail),tailRest=source.attachments.find(a=>a.o===source.tail).rest.clone(),fins=source.fins.map(({f,sign})=>({f:clones.get(f),sign}));
