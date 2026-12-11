@@ -1,3 +1,4 @@
+import { createFrameProbe } from './render-frame-probe.js';
 import * as T from 'three';
 import {createActivityClock,initialGardenQuality} from './garden-activity.js';
 import {buildTimberBridge} from './timber-bridge.js';
@@ -158,8 +159,17 @@ let clockMode='auto',previewDate=null,lightOverride=null;
 const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clockBar=document.createElement('div');clockBar.className='controls';clockBar.style.flexWrap='wrap';
 clockBar.innerHTML='<button type="button" id="clock-auto" aria-pressed="true">Live Bangkok time</button><label>Preview date <input id="clock-date" type="date"></label><label>Time (ICT) <input id="clock-time" type="time" step="60"></label><button type="button" id="clock-preview">Apply preview</button><output id="clock-display" aria-live="off"></output><label>Season <select id="garden-season"><option value="auto">Auto (Bangkok)</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="rain">Rainy</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label><output id="season-display"></output><output id="sky-position" aria-live="off"></output>';
-const embeddedSky=document.documentElement.dataset.embedded==='true' ? document.querySelector('.sky-controls') : null;
-if(embeddedSky) embeddedSky.after(clockBar); else view.before(clockBar);
+const embeddedClock=document.documentElement.dataset.embedded==='true';
+const embeddedSky=embeddedClock ? document.querySelector('.sky-controls') : null;
+if(embeddedClock){
+  const followsView=node=>node && node.parentNode===view.parentNode &&
+    (view.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING);
+  const primary=document.querySelector('.garden-primary-controls');
+  const anchors=[view,primary,embeddedSky].filter(node=>node===view||followsView(node));
+  const anchor=anchors.reduce((last,node)=>
+    last.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING ? node : last);
+  anchor.after(clockBar);
+} else view.before(clockBar);
 $('garden-season').value=seasonMode;
 $('garden-season').onchange=e=>{seasonMode=e.target.value;try{localStorage.setItem('garden3d-season',seasonMode)}catch{};tickGardenClock();};
 function clockParts(date){return Object.fromEntries(clockFormat.formatToParts(date).map(p=>[p.type,p.value]));}
@@ -222,6 +232,7 @@ renderer.domElement.addEventListener('pointercancel',()=>{secretDown=null});
 renderer.domElement.addEventListener('pointerup',e=>{const d=secretDown;secretDown=null;if(!d||d.id!==e.pointerId||Math.hypot(d.x-e.clientX,d.y-e.clientY)>7||skyExplorer.active||!world)return;const box=renderer.domElement.getBoundingClientRect();if(!box.width||!box.height)return;secretPointer.set((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2);secretRay.setFromCamera(secretPointer,camera);const hit=secretRay.intersectObjects(world.children,true).find(x=>x.object.isMesh&&x.object.visible);if(!hit)return;let o=hit.object;while(o){if(lanterns.some(l=>l.group===o)){if(journal.discover('lantern')){$('special-date').textContent='A little light for your journey';invalidate();}break}o=o.parent}});
 $('save').onclick=()=>{try{localStorage.setItem('garden3d-review-choice',style);$('saved').textContent='Saved: '+configs[style].name+' (local only)'}catch{$('saved').textContent='Storage unavailable; note your choice manually.'}};
 function updateMotion(){seasonParticles.update(elapsed,night);pondSurface?.update(elapsed,night);koiSchool?.update(elapsed);if(view.dataset.dragon!==(koiSchool?.dragonState?.().name||'idle')||view.dataset.dragonStage!==(koiSchool?.dragonState?.().stage||'idle'))syncDragonControl();lighting?.update(elapsed);wildlife?.update(elapsed,night);caustic.time.value=elapsed;crowns.forEach(({o,phase})=>{o.rotation.z=Math.sin(elapsed*.7+phase)*.025;o.rotation.x=Math.cos(elapsed*.55+phase)*.018});fish.forEach(({g,tail,fins,p,phase,i})=>{const a=elapsed*(.25+i*.014)+phase,rx=p[2]*(.46+i*.035),rz=p[3]*(.49+i*.025);g.position.set(p[0]+Math.cos(a)*rx,-.21+Math.sin(elapsed*.8+phase)*.026,p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);tail.rotation.y=Math.sin(elapsed*6+phase)*.42;g.rotation.z=Math.sin(elapsed*3+phase)*.025;fins.forEach(({f,sign})=>{f.rotation.y=sign*(.18+Math.sin(elapsed*4.2+phase)*.23)})});drops.forEach(({o,phase,x,z})=>{const f=(elapsed*.9+phase)%1;o.position.set(x+f*.3,2*(1-f)+.04,z)});if(naturalUpdate)naturalUpdate(elapsed);if(fallUpdate)fallUpdate(elapsed);if(water!==realisticWater&&!pondSurface){const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*2+elapsed*2)*Math.cos(a.getY(i)*2-elapsed)*.019);a.needsUpdate=true;water.geometry.computeVertexNormals()}}
+let frameProbe=createFrameProbe(renderer),gpuMs=null;
 build();resize();tickGardenClock();updateEvents();let measureStart=performance.now(),frames=0,renderedFrames=0,wasHidden=false,contextLost=false;
 const viewportObserver=new IntersectionObserver(entries=>{const entry=entries.at(-1);if(!entry)return;const visible=entry.isIntersecting&&entry.intersectionRatio>0;if(canvasVisible!==visible){canvasVisible=visible;activeClock.reset();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);if(canvasVisible)invalidate();}view.dataset.inView=String(canvasVisible);},{threshold:0});viewportObserver.observe(view);
 function visibilityChanged(){activeClock.reset();invalidate();}
@@ -245,14 +256,19 @@ renderer.setAnimationLoop(now=>{
   if(naturalDragon&&previousDragon?.active&&!koiSchool?.dragonState().active){if(eligible)journal.discover('dragon:'+previousDragon.name);naturalDragon=false;}
  }
  if(!skyExplorer.active){for(const {o} of crowns)o.userData.updateLOD?.(camera);}
- renderer.info.reset();const frameStart=performance.now();if(skyExplorer.active)skyExplorer.render(lighting?.sky||skyMesh,gardenEvents.skyGroup);else {renderer.shadowMap.needsUpdate=shadowBudget.consume(now,{quality,playing,visible:true});renderer.render(scene,camera);}const renderSubmitMs=performance.now()-frameStart;frames++;renderedFrames++;
+ const sample=frameProbe.measure(()=>{
+  if(skyExplorer.active)skyExplorer.render(lighting?.sky||skyMesh,gardenEvents.skyGroup);
+  else {renderer.shadowMap.needsUpdate=shadowBudget.consume(now,{quality,playing,visible:true});renderer.render(scene,camera);}
+ });
+ if(sample.gpuMs!==null)gpuMs=sample.gpuMs;
+ frames++;renderedFrames++;
  view.dataset.renderFrames=String(renderedFrames);view.dataset.animationTime=elapsed.toFixed(3);
  // Renderer counters describe the completed frame; object counts are not VRAM bytes.
- if(renderedFrames===1||!playing||now-measureStart>=2000){const info=renderer.info;view.dataset.renderStats=JSON.stringify({scope:'all render passes per frame',calls:info.render.calls,triangles:info.render.triangles,points:info.render.points,renderSubmitMs:Math.round(renderSubmitMs*100)/100,geometries:info.memory.geometries,textures:info.memory.textures,pixelRatio:renderer.getPixelRatio(),width:renderer.domElement.width,height:renderer.domElement.height});}
+ if(renderedFrames===1||!playing||now-measureStart>=2000){const info=renderer.info;view.dataset.renderStats=JSON.stringify({scope:'all render passes per frame',calls:info.render.calls,triangles:info.render.triangles,points:info.render.points,renderSubmitMs:Math.round(sample.cpuMs*100)/100,gpuMs:gpuMs===null?null:Math.round(gpuMs*100)/100,geometries:info.memory.geometries,textures:info.memory.textures,pixelRatio:renderer.getPixelRatio(),width:renderer.domElement.width,height:renderer.domElement.height});}
  const detail=(view.dataset.pbr?' · PBR '+view.dataset.pbr:'')+(view.dataset.hdri==='on'&&!night?' · HDRI':'')+' · Models '+view.dataset.models;
  if(!playing){status.textContent=configs[style].name+' · '+quality+' · Paused'+detail;measureStart=now;frames=0;slowWindows=fastWindows=0;}
  else if(now-measureStart>=2000){const fps=frames*1000/(now-measureStart);status.textContent=configs[style].name+' · '+quality+' · '+Math.round(fps)+' FPS'+(adaptiveScale<.999?' · Adaptive '+Math.round(adaptiveScale*100)+'%':'')+detail;adaptResolution(fps);measureStart=now;frames=0;}
 });
-window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);viewportObserver.disconnect();resizeObserver.disconnect();document.removeEventListener('visibilitychange',visibilityChanged);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;disposedEnvironment=true;photoEnvironment?.dispose();renderer.setAnimationLoop(null);frameProbe.dispose();viewportObserver.disconnect();resizeObserver.disconnect();document.removeEventListener('visibilitychange',visibilityChanged);skyExplorer.dispose();controls.dispose();dispose();if(realisticWater){realisticWater.geometry.dispose();realisticWater.material.dispose();waterNormals.forEach(t=>t.dispose())}audio.dispose();gardenEvents.dispose();seasonParticles.dispose();lighting?.dispose();skyMesh.geometry.dispose();skyMaterial.dispose();envTarget.dispose();renderer.dispose()});
 renderer.domElement.addEventListener('garden-review-frame',invalidate);
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;activeClock.reset();audio.setEnvironment(activeSeason,night,false);status.textContent='Graphics context lost. Reload this review page if the scene does not recover.'});renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;activeClock.reset();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);invalidateShadows();status.textContent=configs[style].name+' · live WebGL'});
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;frameProbe.dispose();gpuMs=null;activeClock.reset();audio.setEnvironment(activeSeason,night,false);status.textContent='Graphics context lost. Reload this review page if the scene does not recover.'});renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;frameProbe=createFrameProbe(renderer);activeClock.reset();audio.setEnvironment(activeSeason,night,playing&&canvasVisible);invalidateShadows();status.textContent=configs[style].name+' · live WebGL'});

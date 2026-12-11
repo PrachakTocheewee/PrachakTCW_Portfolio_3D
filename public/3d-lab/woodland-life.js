@@ -76,17 +76,41 @@ export function buildWoodlandLife(parent,p,quality){
  const petals=new T.InstancedMesh(petalGeo,petalMat,petalCount);petals.name='Drifting blossom petals';petals.frustumCulled=false;root.add(petals);const petalDummy=new T.Object3D();
  const owlPerch=perches.length?perches[Math.floor(perches.length*.64)]:null;
   let frozenTime=0,paused=false;
+  // Plant the lowest animated paw on the terrain; retain airborne hop clearance.
+  const pawMatrix=new T.Matrix4(),pawParent=new T.Matrix4();
+  const climbRadial=new T.Vector3(),climbSide=new T.Vector3(),climbBasis=new T.Matrix4();
+  function plantPaws(g,legs,clearance){
+   g.position.y=0;g.updateMatrix();
+   let support=-Infinity;
+   for(const {leg,hind} of legs)for(const limb of [leg,hind]){
+    const paw=limb.children[1];limb.updateMatrix();paw.updateMatrix();
+    pawParent.multiplyMatrices(g.matrix,limb.matrix);
+    pawMatrix.multiplyMatrices(pawParent,paw.matrix);
+    const e=pawMatrix.elements,radius=Math.hypot(e[1],e[5],e[9]);
+    if(radius<1e-8)continue;
+    const x=e[12]-(e[0]*e[1]+e[4]*e[5]+e[8]*e[9])/radius;
+    const z=e[14]-(e[2]*e[1]+e[6]*e[5]+e[10]*e[9])/radius;
+    support=Math.max(support,gardenSurfaceHeight(x,z,p)-e[13]+radius);
+   }
+   g.position.y=Number.isFinite(support)?support+clearance:gardenSurfaceHeight(g.position.x,g.position.z,p)+clearance;
+  }
   function update(t,night){
-  if(!Number.isFinite(t))t=frozenTime;if(paused)t=frozenTime;else frozenTime=t;drift.update(t,night);
-  birds.forEach(({g,wings,phase},i)=>{g.visible=!night;if(night)return;const a=t*.13+phase,x=Math.cos(a)*(11+i*.6),z=Math.sin(a)*(9+i*.4);g.position.set(x,5.8+i*.21+Math.sin(a*2)*.62,z);g.rotation.y=-Math.atan2(Math.cos(a)*(9+i*.4),-Math.sin(a)*(11+i*.6));const flap=.5+.5*Math.sin(t*.62+phase);wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=sign*Math.sin(t*12+phase)*.75*flap;tip.rotation.x=sign*Math.sin(t*12+phase-.7)*.36*flap});g.rotation.z=Math.sin(a*2)*.07;g.rotation.x=.12*Math.sin(a);
+  if(paused)return; // No transforms, particle uploads or drift work while suspended.
+  if(!Number.isFinite(t))t=frozenTime;else frozenTime=t;drift.update(t,night);
+  birds.forEach(({g,wings,phase},i)=>{g.visible=!night;if(night)return;const a=t*.13+phase,x=Math.cos(a)*(11+i*.6),z=Math.sin(a)*(9+i*.4);g.position.set(x,5.8+i*.21+Math.sin(a*2)*.62,z);g.rotation.y=-Math.atan2(Math.cos(a)*(9+i*.4),-Math.sin(a)*(11+i*.6));const flap=.5+.5*Math.sin(t*.62+phase);wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=sign*Math.sin(t*12+phase)*.75*flap;tip.rotation.x=sign*Math.sin(t*12+phase-.7)*.36*flap});g.rotation.z=Math.atan2(1.24*Math.cos(a*2),Math.hypot(Math.sin(a)*(11+i*.6),Math.cos(a)*(9+i*.4)));const rx=11+i*.6,rz=9+i*.4,omega=.13,speedFactor=Math.hypot(rx*Math.sin(a),rz*Math.cos(a));const lateralAcceleration=omega*omega*rx*rz/Math.max(speedFactor,1e-6);g.rotation.x=-Math.atan2(lateralAcceleration,9.81);
    if(perches.length&&i%3===0){const perch=perches[(i*17)%perches.length],cycle=(t+phase*3)%38,blend=cycle<8?0:cycle<14?smooth((cycle-8)/6):cycle<28?1:cycle<34?1-smooth((cycle-28)/6):0;const fly=g.position.clone();fly.y=T.MathUtils.lerp(fly.y,Math.max(fly.y,perch.y+1.4),blend);g.position.copy(fly).lerp(perch,blend);g.position.y+=Math.sin(blend*Math.PI)*.65;g.rotation.z*=1-blend;g.rotation.x*=1-blend;const heading=phase;g.rotation.y+=Math.atan2(Math.sin(heading-g.rotation.y),Math.cos(heading-g.rotation.y))*blend;wings.forEach(({pivot,sign,tip})=>{pivot.rotation.x=T.MathUtils.lerp(pivot.rotation.x,sign*1.38,blend);tip.rotation.x*=1-blend;});}
   });
-  insects.forEach(({g,wings,dragon,phase},i)=>{g.visible=!night;if(night)return;const a=t*(dragon?.48:.20)+phase,rx=p[2]+(dragon?-.35:2.15),rz=p[3]+(dragon?-.35:2.0);g.position.set(p[0]+Math.cos(a)*rx,.55+i%4*.12+Math.sin(a*3+phase)*.15,p[1]+Math.sin(a)*rz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);
+  insects.forEach(({g,wings,dragon,phase},i)=>{g.visible=!night;if(night)return;const a=t*(dragon?.48:.20)+phase,rx=p[2]+(dragon?-.35:2.15),rz=p[3]+(dragon?-.35:2.0);const flutter=dragon?0:.045*Math.sin(t*2.7+phase),radial=dragon?0:.045*Math.sin(t*1.9+phase);const angle=a+flutter,ax=rx+radial,az=rz+radial;const vx=-Math.sin(angle)*ax*((dragon?.48:.20)+(dragon?0:.1215*Math.cos(t*2.7+phase)))+Math.cos(angle)*(dragon?0:.0855*Math.cos(t*1.9+phase)),vz=Math.cos(angle)*az*((dragon?.48:.20)+(dragon?0:.1215*Math.cos(t*2.7+phase)))+Math.sin(angle)*(dragon?0:.0855*Math.cos(t*1.9+phase));g.position.set(p[0]+Math.cos(angle)*ax,.55+i%4*.12+Math.sin(a*3+phase)*.15,p[1]+Math.sin(angle)*az);g.rotation.y=-Math.atan2(vz,vx);
    let rest=0;if(!dragon&&flowers.length){const cycle=(t+phase*5)%24,flower=flowers[(i*17)%flowers.length];rest=cycle<8?0:cycle<12?smooth((cycle-8)/4):cycle<19?1:cycle<23?1-smooth((cycle-19)/4):0;const target=flower.clone();target.y+=.048;g.position.lerp(target,rest);g.position.y+=Math.sin(rest*Math.PI)*.30;}
+   // Follow the raised terrain even during flower approach; preserve the exact perch at rest.
+   const surface=gardenSurfaceHeight(g.position.x,g.position.z,p);
+   const clearance=dragon?.18:.24*(1-rest)+.035*rest;
+   g.position.y=Math.max(g.position.y,surface+clearance);
    wings.forEach(({pivot,sign})=>{const flap=Math.sin(t*(dragon?29:12)+phase)* (dragon?.34:.90);pivot.rotation.x=sign*T.MathUtils.lerp(flap,1.12+.08*Math.sin(t*2+phase),rest);});});
 
   animals.forEach(({g,phase,legs,tail,squirrel},i)=>{g.visible=!night;if(night)return;const cycle=(t+phase*4)%18,travel=Math.min(cycle,12),a=(Math.floor((t+phase*4)/18)*12+travel)*.045+phase,rx=11.5,rz=9.5,moving=cycle<12,hop=moving?Math.pow(Math.max(0,Math.sin(travel*5)),1.4):0;const [gx,gz]=groundPoint(Math.cos(a)*rx,Math.sin(a)*rz);g.position.set(gx,gardenSurfaceHeight(gx,gz,p)+.035+hop*(squirrel?.065:.13),gz);g.rotation.y=-Math.atan2(Math.cos(a)*rz,-Math.sin(a)*rx);g.rotation.set(0,g.rotation.y,moving?Math.cos(travel*5)*.12:Math.sin(t*2+phase)*.025);legs.forEach(({leg,sign,hind})=>{const stride=travel*5;leg.rotation.z=moving?Math.sin(stride+(squirrel?sign*.8:0))*.48:0;hind.rotation.z=moving?Math.sin(stride+Math.PI+(squirrel?sign*.8:0))*.32:0;});tail.rotation.z=-.65+Math.sin(t*3+phase)*.14;if(!moving){g.rotation.z=Math.sin(t*2+phase)*.012;}
-   if(squirrel&&trunks.length){const tr=trunks[0],u=(t+phase)%24,climb=u<8?smooth(u/8):u<16?1:1-smooth((u-16)/8),h=.18+climb*tr.length*.75,az=t*.16;const center=tr.center.clone().addScaledVector(tr.axis,h-tr.length*.5);g.position.set(center.x+Math.cos(az)*(tr.radius+.16),center.y,center.z+Math.sin(az)*(tr.radius+.16));g.rotation.set(0,-az,Math.PI/2);legs.forEach(({leg,sign,hind})=>{const active=u<8||u>=16;leg.rotation.z=active?Math.sin(t*7+sign*1.5)*.4:0;hind.rotation.z=active?Math.sin(t*7+sign*1.5+Math.PI)*.28:0;});}
+   if(!squirrel||!trunks.length)plantPaws(g,legs,hop*(squirrel?.065:.13));
+   if(squirrel&&trunks.length){const tr=trunks[0],u=(t+phase)%24,climb=u<8?smooth(u/8):u<16?1:1-smooth((u-16)/8),h=.18+climb*tr.length*.75,az=t*.16;const center=tr.center.clone().addScaledVector(tr.axis,h-tr.length*.5);const radial=climbRadial.set(Math.cos(az),0,Math.sin(az));radial.addScaledVector(tr.axis,-radial.dot(tr.axis)).normalize();g.position.copy(center).addScaledVector(radial,tr.radius+.16);climbSide.crossVectors(tr.axis,radial).normalize();climbBasis.makeBasis(tr.axis,radial,climbSide);g.quaternion.setFromRotationMatrix(climbBasis);legs.forEach(({leg,sign,hind})=>{const active=u<8||u>=16;leg.rotation.z=active?Math.sin(t*7+sign*1.5)*.4:0;hind.rotation.z=active?Math.sin(t*7+sign*1.5+Math.PI)*.28:0;});}
   });
   owl.visible=night&&!!owlPerch;if(owlPerch){owl.position.copy(owlPerch);owl.position.y-=.12;owl.rotation.y=.8;owlHead.rotation.y=Math.sin(t*.25)*.65;owlHead.rotation.z=Math.sin(t*.41)*.045;}
   petals.visible=!night;if(!night)for(let i=0;i<petalCount;i++){const anchor=perches.length?perches[(i*13)%perches.length]:null;const age=(t*.12+i*.61803398875)%1;const h=anchor?Math.max(2,anchor.y):4;petalDummy.position.set((anchor?anchor.x:-7)+age*1.8+Math.sin(t*.7+i)*.24,.12+(1-age)*h,(anchor?anchor.z:6)+Math.sin(age*5+i)*.45);petalDummy.rotation.set(t*.9+i,Math.sin(t*.6+i),t*.5+i);const fade=Math.min(1,age*12,(1-age)*12);petalDummy.scale.setScalar(fade*(.65+(i%5)*.09));petalDummy.updateMatrix();petals.setMatrixAt(i,petalDummy.matrix);}petals.instanceMatrix.needsUpdate=true;

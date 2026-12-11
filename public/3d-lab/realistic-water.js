@@ -72,8 +72,8 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
   g.setAttribute('cascadeUV',new T.BufferAttribute(flow,2));a.needsUpdate=true;g.computeVertexNormals();
   const mesh=new T.Mesh(g,waterMat);mesh.name='Connected cascade water sheet';mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh);
  }
- const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foam=new T.Points(foamGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(45./max(1.,-mv.z),1.5,7.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.88,.96,.93,.65*(1.-smoothstep(.35,1.,r)));}'}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
- const mistCount=Math.ceil(count*.55),mistPositions=new Float32Array(mistCount*3),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);// Soft surface foam islands, advected away from the lowest cascade.
+ const foamGeo=new T.BufferGeometry(),positions=new Float32Array(count*3),foamData=Array.from({length:count},()=>[rnd(),rnd(),rnd(),rnd()]);foamGeo.setAttribute('position',new T.BufferAttribute(positions,3));const foamLife=new Float32Array(count);foamGeo.setAttribute('foamLife',new T.BufferAttribute(foamLife,1));const foam=new T.Points(foamGeo,new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'attribute float foamLife; varying float life; void main(){life=foamLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(45./max(1.,-mv.z),1.5,7.);}',fragmentShader:'varying float life; void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.88,.96,.93,.65*life*(1.-smoothstep(.35,1.,r)));}'}));foam.frustumCulled=false;foam.renderOrder=6;group.add(foam);
+ const mistCount=Math.ceil(count*.55),mistPositions=new Float32Array(mistCount*3),mistAlpha=new Float32Array(mistCount),mistGeo=new T.BufferGeometry();mistGeo.setAttribute('position',new T.BufferAttribute(mistPositions,3));mistGeo.setAttribute('mistAlpha',new T.BufferAttribute(mistAlpha,1));const mistSeeds=Array.from({length:mistCount},()=>[rnd(),rnd(),rnd(),rnd()]);const mistMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{},vertexShader:'attribute float mistAlpha; varying float lifeAlpha; void main(){lifeAlpha=mistAlpha;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(145./max(1.,-mv.z),3.,22.);}',fragmentShader:'varying float lifeAlpha; void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(.85,.94,.93,.12*lifeAlpha*pow(max(0.,1.-r),2.));}'});const mist=new T.Points(mistGeo,mistMat);mist.frustumCulled=false;mist.renderOrder=7;group.add(mist);// Soft surface foam islands, advected away from the lowest cascade.
  const foamCanvasSize=64,foamPixels=new Uint8Array(foamCanvasSize*foamCanvasSize*4);
  for(let j=0;j<foamCanvasSize;j++)for(let i=0;i<foamCanvasSize;i++){const u=(i+.5)/foamCanvasSize*2-1,v=(j+.5)/foamCanvasSize*2-1,r=Math.hypot(u,v),k=(j*foamCanvasSize+i)*4;const grain=.65+.35*Math.sin(i*2.17+j*3.71);foamPixels[k]=foamPixels[k+1]=foamPixels[k+2]=255;foamPixels[k+3]=Math.round(255*Math.max(0,1-r)**1.5*grain)}
  const foamMap=new T.DataTexture(foamPixels,foamCanvasSize,foamCanvasSize);foamMap.needsUpdate=true;foamMap.magFilter=T.LinearFilter;foamMap.minFilter=T.LinearFilter;
@@ -81,8 +81,17 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
  const patchGeo=new T.PlaneGeometry(1,1),patchCount=quality==='Low'?12:quality==='High'?48:28,patches=new T.InstancedMesh(patchGeo,patchMat,patchCount),patchSeeds=Array.from({length:patchCount},()=>[rnd(),rnd(),rnd(),rnd()]),dummy=new T.Object3D();patches.frustumCulled=false;patches.renderOrder=8;group.add(patches);
  const rings=[];for(let i=0;i<4;i++){const mat=new T.MeshBasicMaterial({color:0xd6ece8,transparent:true,opacity:.1,side:T.DoubleSide,depthWrite:false});const m=new T.Mesh(new T.RingGeometry(.94,1,64),mat);m.rotation.x=-Math.PI/2;m.position.set(x+.89,-.045,z+.04);m.renderOrder=6;group.add(m);rings.push(m)}
  function update(t){time.value=t;
- foamData.forEach(([u,v,w,q],i)=>{const f=(u+t*(.45+.35*q))%1;const stage=tiers[i%3];const travel=i%3===2?.58:.12;positions[i*3]=stage.x+stage.run+f*travel;positions[i*3+1]=Math.max(-.025,stage.y-stage.drop)+Math.sin(f*Math.PI)*(.06+.22*v);positions[i*3+2]=stage.z+(w-.5)*stage.w*(1+.24*f)});foamGeo.attributes.position.needsUpdate=true;
- mistSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.23+.18*q))%1;mistPositions[i*3]=x+.74+f*(.25+.55*v);mistPositions[i*3+1]=-.015+Math.sin(f*Math.PI*.8)*(.18+.52*q);mistPositions[i*3+2]=z+(w-.5)*(1.1+f*.9)});mistGeo.attributes.position.needsUpdate=true;
+ foamData.forEach(([u,v,w,q],i)=>{const progress=(u+t*(.16+.12*q))%1;const route=progress*3,stage=tiers[Math.min(2,Math.floor(route))],f=route%1;const point=cascadePoint(stage,.12+.76*w,f);const impact=Math.pow(Math.sin(Math.PI*f),2)*Math.pow(f,3);positions[i*3]=point[0];positions[i*3+1]=point[1]+.018+impact*(.08+.22*v);positions[i*3+2]=point[2];foamLife[i]=Math.min(1,progress/.045,(1-progress)/.065)*(.45+.55*v)});foamGeo.attributes.position.needsUpdate=true;foamGeo.attributes.foamLife.needsUpdate=true;
+ // Impact spray follows each tier outlet, with denser mist at the pond.
+ mistSeeds.forEach(([u,v,w,q],i)=>{
+  const tier=i%5<3?2:i%5===3?1:0,stage=tiers[tier],last=tier===2;
+  const f=(u+t*(.28+.22*q))%1,exitX=stage.x+stage.run,exitY=stage.y-stage.drop;
+  const drift=(last?.50:.18)+v*(last?.42:.13);
+  mistPositions[i*3]=exitX+f*drift;
+  mistPositions[i*3+1]=exitY+.035+4*f*(1-f)*((last?.25:.12)+q*(last?.38:.15));
+  mistPositions[i*3+2]=stage.z+(w-.5)*stage.w*(.60+f*.35)+.035*Math.sin(f*6+i);
+  mistAlpha[i]=Math.sin(Math.PI*f)**1.4*(last?1:.60);
+ });mistGeo.attributes.position.needsUpdate=true;mistGeo.attributes.mistAlpha.needsUpdate=true;
  patchSeeds.forEach(([u,v,w,q],i)=>{const f=(u+t*(.16+.12*q))%1;dummy.position.set(x+.77+f*(.55+.35*q),-.043,z+(v-.5)*(.72+f*.55)+.06*Math.sin(t*1.4+i));dummy.rotation.set(-Math.PI/2,0,w*6.283+t*.18);const size=(.06+.15*w)*Math.sin(Math.PI*f);dummy.scale.set(size*(1.2+f),size*.65,1);dummy.updateMatrix();patches.setMatrixAt(i,dummy.matrix)});patches.instanceMatrix.needsUpdate=true;
  rings.forEach((m,i)=>{const f=(t*.32+i*.25)%1;m.scale.setScalar(.17+f*1.5);m.material.opacity=.14*(1-f)*(1-f)})}
  update(0);return {group,update,cliff,sheetCount:surfaces.length,dispose(){group.removeFromParent();const geometries=new Set(),materials=new Set();group.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material&&o.material!==stone)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());foamMap.dispose();patches.dispose();moss.dispose()}};
@@ -151,7 +160,7 @@ export function buildKoiSchool(parent,p,quality){
    if(pose){
     // Replacement is a distinct visible object during flight, with its own undeformed body.
     const replacement=encounter.replacement;replacement.position.copy(g.position);replacement.rotation.copy(g.rotation);replacement.visible=pose.replacement>.001;replacement.scale.setScalar(Math.max(.001,pose.replacement));
-    if(replacement.visible){const a=encounter.replacementGeometry.attributes.position;for(let j=0;j<a.count;j++){const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2];a.setXYZ(j,x,y,z+koiSwimSway(x,t,phase))}a.needsUpdate=true;encounter.replacementGeometry.computeVertexNormals();encounter.tail.position.z=encounter.tailRest.z+koiSwimSway(-.44,t,phase);encounter.tail.rotation.y=koiTailYaw(t,phase);encounter.fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}
+    if(replacement.visible){const a=encounter.replacementGeometry.attributes.position;for(let j=0;j<a.count;j++){const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2];a.setXYZ(j,x,y,z+koiSwimSway(x,t,phase))}a.needsUpdate=true;encounter.replacementGeometry.computeVertexNormals();for(const {o,rest:r} of encounter.attachments)o.position.set(r.x,r.y,r.z+koiSwimSway(r.x,t,phase));encounter.tail.rotation.y=koiTailYaw(t,phase);encounter.fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}
     encounter.stage=pose.stage;const delta=dragonFlight(pose,a);g.position.x+=delta.x;g.position.y+=delta.y;g.position.z+=delta.z;g.scale.setScalar(Math.max(.001,pose.scale));
    }
    for(let j=0;j<attr.count;j++){
@@ -159,10 +168,17 @@ export function buildKoiSchool(parent,p,quality){
     if(pose)attr.setXYZ(j,...dragonVertex(x,y,z+sway,pose,t));else attr.setXYZ(j,x,y,z+sway);
    }
    attr.needsUpdate=true;geo.computeVertexNormals();
-   for(const {o,rest:r} of attachments){if(pose)o.position.set(...dragonVertex(r.x,r.y,r.z,pose,t));else o.position.copy(r)}
-   tail.position.z+=koiSwimSway(-.44,t,phase);tail.rotation.y=koiTailYaw(t,phase);
+   for(const {o,rest:r} of attachments){const z=r.z+koiSwimSway(r.x,t,phase);if(pose)o.position.set(...dragonVertex(r.x,r.y,z,pose,t));else o.position.set(r.x,r.y,z)}
+   // Align the tail fin with the deformed spine, including vertical emergence.
+   if(pose){
+    const x0=-.44,x1=-.43;
+    const a0=dragonVertex(x0,0,koiSwimSway(x0,t,phase),pose,t);
+    const a1=dragonVertex(x1,0,koiSwimSway(x1,t,phase),pose,t);
+    const tangent=new T.Vector3(a1[0]-a0[0],a1[1]-a0[1],a1[2]-a0[2]).normalize();
+    tail.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),tangent);
+   }else{tail.rotation.set(0,koiTailYaw(t,phase),0);}
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
-   if(pose)features.group.position.set(...dragonVertex(.38,.035,0,pose,t));
+   if(pose)features.group.position.set(...dragonVertex(.38,.035,koiSwimSway(.38,t,phase),pose,t));
    features.update(t,pose?.details||0);appendages.update(t,encounter?.index===i?t-encounter.start:0,pose);
   }
  }
@@ -172,7 +188,7 @@ export function buildKoiSchool(parent,p,quality){
   const replacementGeometry=source.geo.clone();replacementGeometry.attributes.position.array.set(source.rest);replacementGeometry.attributes.position.needsUpdate=true;replacementGeometry.computeVertexNormals();
   const clones=new Map();for(const o of source.g.children){if(o===source.features.group||o===source.appendages.root)continue;const copy=o.clone(true);if(o===source.body)copy.geometry=replacementGeometry;const rest=source.attachments.find(a=>a.o===o)?.rest;if(rest)copy.position.copy(rest);replacement.add(copy);clones.set(o,copy);}
   const tail=clones.get(source.tail),tailRest=source.attachments.find(a=>a.o===source.tail).rest.clone(),fins=source.fins.map(({f,sign})=>({f:clones.get(f),sign}));
-  group.add(replacement);splash.start(source.g.position.x+.4*Math.cos(source.g.rotation.y),source.g.position.z-.4*Math.sin(source.g.rotation.y));encounter={index,start:t,replacement,replacementGeometry,tail,tailRest,fins,stage:'Emerging'};return true;
+  group.add(replacement);splash.start(source.g.position.x+.4*Math.cos(source.g.rotation.y),source.g.position.z-.4*Math.sin(source.g.rotation.y));encounter={index,start:t,replacement,replacementGeometry,tail,tailRest,fins,attachments:source.attachments.map(({o,rest})=>({o:clones.get(o),rest})),stage:'Emerging'};return true;
  }
  function cancelDragon(t){clearEncounter();update(t)}
  function dragonState(){return encounter?{active:true,name:fish[encounter.index].name,stage:encounter.stage}:{active:false,name:'',stage:'idle'}}
@@ -192,8 +208,10 @@ export async function buildPondSurface(parent,p,quality){
   const data=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
-   const dx=.085*Math.cos(3*u+2*v+phase)+.12*Math.cos(7*u-4*v)+.05*Math.sin(13*u+9*v);
-   const dy=.075*Math.cos(3*u+2*v+phase)-.11*Math.cos(7*u-4*v)+.07*Math.sin(13*u+9*v);
+   // Derive both slopes from one periodic height field for coherent surface normals.
+   const a=3*u+2*v+phase,b=7*u-4*v+phase*.63,c=13*u+9*v-phase*.42,d=19*u-11*v+phase*.31;
+   const dx=.075*Math.cos(a)+.063*Math.cos(b)+.026*Math.cos(c)+.012*Math.cos(d);
+   const dy=.050*Math.cos(a)-.036*Math.cos(b)+(.026*9/13)*Math.cos(c)-(.012*11/19)*Math.cos(d);
    encodeWaterNormal(data,(y*n+x)*4,dx,dy);
   }
   const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
@@ -251,6 +269,6 @@ export async function buildPondSurface(parent,p,quality){
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.79,.91,1.0,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
- function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xc5d6df:0xe7f2e9);}
+ function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xe0e9f2:0xf4faf8);}
  return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }
