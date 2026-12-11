@@ -21,8 +21,8 @@ export function createEventSchedule(){
   else if(active){active.age+=liveDelta;if(active.age>=active.duration)active=null;}
   // Timed finales take precedence over regular effects, without interrupting another finale.
   // A manual preview remains separate; its active time cannot unlock a timed performance.
-  if(!preview){const due=queue.findIndex(e=>milestones.has(e.minute));if(active&&!milestones.has(active.minute)&&due>=0&&delta<120){queue.push({...active,resumeAge:active.age});active={...queue.splice(due,1)[0],age:0,preview:false};queue.sort((a,b)=>a.minute-b.minute);}}
-  if(!preview&&!active&&queue.length){const next=queue.shift();active={...next,age:next.resumeAge||0,preview:false};}
+  if(!preview&&liveDelta>0){const due=queue.findIndex(e=>milestones.has(e.minute));if(active&&!milestones.has(active.minute)&&due>=0){queue.push({...active,resumeAge:active.age});active={...queue.splice(due,1)[0],age:0,preview:false};queue.sort((a,b)=>a.minute-b.minute);}}
+  if(!preview&&liveDelta>0&&!active&&queue.length){const next=queue.shift();active={...next,age:next.resumeAge||0,preview:false};}
   return snapshot();
  }
  function snapshot(){return {elapsed,active:preview?{...preview}:active?{...active}:null,queued:queue.length};}
