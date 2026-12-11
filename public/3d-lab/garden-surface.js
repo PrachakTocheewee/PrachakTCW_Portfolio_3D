@@ -22,7 +22,7 @@ export function buildGardenSurface(parent,p,quality,material){
  const wall=[],wallUV=[],wallIndex=[];
  for(let i=0;i<=sectors;i++){
   const a=i/sectors*Math.PI*2,[x,,z]=terrainVertex(p,a,0);
-  wall.push(x,0,z,x,-.64,z);wallUV.push(i/sectors*32,1,i/sectors*32,0);
+  wall.push(x,0,z,x,-.055,z);wallUV.push(i/sectors*32,1,i/sectors*32,0);
  }
  for(let i=0;i<sectors;i++){const j=i*2;wallIndex.push(j,j+1,j+2,j+1,j+3,j+2);}
  const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(wall,3));wg.setAttribute('uv',new T.Float32BufferAttribute(wallUV,2));wg.computeVertexNormals();wg.setIndex(wallIndex);wg.computeVertexNormals();
