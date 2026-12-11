@@ -1,4 +1,4 @@
-import {forestSourceHill} from './forest-water-profile.js';
+import {forestSourceHill,inHeadwater} from './forest-water-profile.js';
 // A continuous raised garden landscape with an exact elliptical pond opening.
 // Shore and bridge approaches remain level. Rounded mounds rise toward the woodland.
 const smooth=(x,a,b)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
@@ -10,9 +10,9 @@ export function gardenSurfaceHeight(x,z,p){
  const mounds=.24+.18*Math.sin(x*.56+z*.25)+.15*Math.cos(z*.63-x*.19)+.10*Math.sin(x*.94-z*.44);
  const upland=smooth(edge,.70,1.25)*(.40+.28*Math.cos(x*.27-z*.18));
  const hills=smooth(edge,1.15,2.5)*(1.7+.9*Math.sin(x*.13+z*.08)+.65*Math.cos(z*.18-x*.07));
- return Math.max(shore*(approach*Math.max(0,mounds+upland)+hills),shore*forestSourceHill(x,z,p));
+ const terrain=shore*(approach*Math.max(0,mounds+upland)+hills),river=forestSourceHill(x,z,p);return inHeadwater(x,z,p,0)?river:Math.max(terrain,river);
 }
 export function terrainVertex(p,angle,t){
- const a=Math.cos(angle),b=Math.sin(angle),inner=1/Math.hypot(a/p[2],b/p[3]),r=inner+(59-inner)*Math.pow(t,1.65);
+ const a=Math.cos(angle),b=Math.sin(angle),inner=1/Math.hypot(a/p[2],b/p[3]),r=inner+(64-inner)*Math.pow(t,1.65);
  const x=p[0]+a*r,z=p[1]+b*r;return [x,gardenSurfaceHeight(x,z,p),z];
 }

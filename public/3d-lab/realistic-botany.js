@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {applyLeafTransmission} from './leaf-transmission.js';
+import {inHeadwater} from './forest-water-profile.js';
 import {gardenSurfaceHeight} from './garden-surface-profile.js';
 import {featureTreeArchitecture} from './feature-tree-architecture.js';
 import {curvedTreeWood} from './curved-tree-wood.js';
@@ -10,7 +11,7 @@ export function gardenRoutes(p){
  const [x,z,rx,rz]=p;const ring=[];for(let i=0;i<=144;i++){const a=i/144*Math.PI*2;const w=.18*Math.sin(a*3);ring.push(new T.Vector2(x+Math.cos(a)*(rx+1.6+w),z+Math.sin(a)*(rz+1.6+w)))}
  const front=new T.CatmullRomCurve3([new T.Vector3(x+.9,0,13.5),new T.Vector3(x-.6,0,10),new T.Vector3(x,0,z+rz+1.6),new T.Vector3(x,0,z+rz+.45)]);
  const back=new T.CatmullRomCurve3([new T.Vector3(x,0,z-rz-.45),new T.Vector3(x,0,z-rz-1.6),new T.Vector3(x+.5,0,-10),new T.Vector3(x-.4,0,-13)]);
- return [ring,front.getPoints(65).map(v=>new T.Vector2(v.x,v.z)),back.getPoints(40).map(v=>new T.Vector2(v.x,v.z))];
+ const grove=new T.CatmullRomCurve3([new T.Vector3(x+rx+1.6,0,z),new T.Vector3(x+rx+3,0,z-3),new T.Vector3(x+rx+4.4,0,z-6.2)]);const source=new T.CatmullRomCurve3([new T.Vector3(x-rx*.70,0,z-rz*.83-1.7),new T.Vector3(x-rx-3,0,z-4.9),new T.Vector3(x-rx-11,0,z-5.4)]);return [ring,front.getPoints(65).map(v=>new T.Vector2(v.x,v.z)),back.getPoints(40).map(v=>new T.Vector2(v.x,v.z)),grove.getPoints(30).map(v=>new T.Vector2(v.x,v.z)),source.getPoints(48).map(v=>new T.Vector2(v.x,v.z))];
 }
 export function routeDistance(x,z,routes){let d=Infinity;for(const line of routes)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b.x-a.x,dy=b.y-a.y,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.y)*dy)/Math.max(1e-8,dx*dx+dy*dy),0,1);d=Math.min(d,Math.hypot(x-a.x-t*dx,z-a.y-t*dy))}return d}
 function batch(parent,geo,material,items){const m=new T.InstancedMesh(geo,material,items.length),o=new T.Object3D();items.forEach((a,i)=>{o.position.set(...a.p);o.scale.set(...a.s);o.rotation.set(...a.r);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(a.c))});m.receiveShadow=true;parent.add(m);return m}
@@ -32,7 +33,7 @@ export function buildGardenBorders(parent,p,quality,stone){
  // photographic detail but lift the neutral slate base in linear color space.
  pathStone.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27,.29,.27), .38);');};pathStone.customProgramCacheKey=()=>'worn-slate-v1';
  const tiles=shapes.map(()=>[]),occupied=new Set();
- for(const line of routes){let carry=0;for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],len=a.distanceTo(b);carry+=len;if(carry<.38)continue;carry=0;const angle=Math.atan2(b.x-a.x,b.y-a.y);for(const sign of [-1,1]){const x=b.x+Math.cos(angle)*sign*.34,z=b.y-Math.sin(angle)*sign*.34,key=Math.round(x*3)+','+Math.round(z*3);if(occupied.has(key)||!land(x,z))continue;occupied.add(key);tiles[Math.floor(rnd()*5)].push(item(x,.002,z,.34+rnd()*.08,.65,.22+rnd()*.07,[0xb9b5a2,0xa6a99c,0xc1bcac,0x999c91][Math.floor(rnd()*4)],angle+(rnd()-.5)*.24));if(rnd()<.32)moss.push(item(x+sign*.37,.035,z,.18,.035,.12,0x718440,rnd()*6.28))}}}
+ for(const line of routes){let carry=0;for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],len=a.distanceTo(b);carry+=len;if(carry<.38)continue;carry=0;const angle=Math.atan2(b.x-a.x,b.y-a.y);for(const sign of [-1,1]){const x=b.x+Math.cos(angle)*sign*.34,z=b.y-Math.sin(angle)*sign*.34,key=Math.round(x*3)+','+Math.round(z*3);if(occupied.has(key)||!land(x,z)||inHeadwater(x,z,p))continue;occupied.add(key);tiles[Math.floor(rnd()*5)].push(item(x,.002,z,.34+rnd()*.08,.65,.22+rnd()*.07,[0xb9b5a2,0xa6a99c,0xc1bcac,0x999c91][Math.floor(rnd()*4)],angle+(rnd()-.5)*.24));if(rnd()<.32)moss.push(item(x+sign*.37,.035,z,.18,.035,.12,0x718440,rnd()*6.28))}}}
  for(let k=0;k<5;k++){const slab=batch(group,shapes[k],pathStone,tiles[k]);slab.name='Worn slate path '+k;slab.castShadow=quality==='High';}
  const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.93});
  const plant=(x,z,type)=>{if(!land(x,z)||routeDistance(x,z,routes)<.92||Math.abs(x-p[0])<1.12&&Math.abs(z-p[1])<p[3]+1.1)return;const h=type===0?.35+rnd()*.35:type===4?.15+rnd()*.12:.22+rnd()*.23;stems.push(item(x,h*.5,z,.008,h,.008,0x547c36));for(let j=0;j<3;j++){const a=rnd()*6.28;leaves.push(item(x+Math.cos(a)*.06,h*(.2+j*.12),z+Math.sin(a)*.06,.085,.014,.027,0x688c49,a))}

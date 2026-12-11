@@ -14,17 +14,28 @@ export function koiDepthY(x,z,p,i,t,phase=0){
  const desired=.34+(i%4)*.29+.13*Math.sin(t*(.32+i*.025)+phase);
  return WATER_LEVEL-Math.max(.18,Math.min(desired,pondDepth(x,z,p)-.32))
 }
+// Upstream river follows a carved valley. 18 m reach, variable width and gradual gradient.
+export const RIVER_LENGTH=18;
+export function riverSection(x,z,v){
+ const t=Math.max(0,Math.min(1,v)),s=1-t;
+ return {x:x-1.1-RIVER_LENGTH*s,z:z+3.1*Math.sin(s*Math.PI*1.7)*Math.sin(s*Math.PI*.5),y:1.86+1.24*s+.12*Math.sin(Math.PI*s),width:1.88+2.7*smooth(0,.55,s)+.5*Math.sin(s*8)*s};
+}
 // The meandering headwater is continuous with the original waterfall crest.
 export function forestStreamPoint(x,z,u,v){
  const t=Math.max(0,Math.min(1,v)),s=1-t;
- return [x-1.1-4.8*s,1.86+1.24*s+.12*Math.sin(Math.PI*s),z+.86*Math.sin(Math.PI*s)*Math.sin(s*1.6)+(u-.5)*(1.88*(.88+.12*Math.sin(Math.PI*u))*(.57+.43*t))];
+ const c=riverSection(x,z,t);return [c.x,c.y,c.z+(u-.5)*c.width*(.88+.12*Math.sin(Math.PI*u))];
 }
+export function riverLocation(x,z,p){
+ const wx=p[0]-p[2]+.4,wz=p[1]-.2,v=Math.max(0,Math.min(1,1-(wx-1.1-x)/RIVER_LENGTH)),c=riverSection(wx,wz,v);
+ const longitudinal=Math.abs(x-c.x),lateral=Math.abs(z-c.z);
+ return {v,c,longitudinal,lateral};
+}
+export function inHeadwater(x,z,p,pad=.35){const q=riverLocation(x,z,p);return q.longitudinal<1.25&&q.lateral<q.c.width*.5+pad}
 export function forestSourceHill(x,z,p){
- const wx=p[0]-p[2]+.4,wz=p[1]-.2;
- const s=Math.max(0,Math.min(1,(wx-1.1-x)/4.8));
- const center=forestStreamPoint(wx,wz,.5,1-s),dx=x-center[0],dz=z-center[2];
- const distance2=(dx/2.5)**2+(dz/2.3)**2;
- const envelope=Math.exp(-distance2)*(1-smooth(4,9,distance2));
- const shoulder=.45*Math.exp(-1*((Math.abs(dz)-1.45)/.85)**2);
- return envelope*Math.max(0,center[1]-.23+shoulder);
+ const {c,longitudinal,lateral}=riverLocation(x,z,p);
+ const fade=(1-smooth(.5,5,longitudinal))*(1-smooth(c.width*.5+1.6,c.width*.5+6,lateral));
+ // Carve the river below its surface; raise adjacent earth banks continuously.
+ const bank=smooth(c.width*.44,c.width*.5+1.2,lateral);
+ const irregular=.30*Math.sin(x*.8+z*1.1)+.20*Math.cos(z*2.1-x*.25);
+ return Math.max(0,fade*(c.y-.25+bank*(.78+irregular)));
 }

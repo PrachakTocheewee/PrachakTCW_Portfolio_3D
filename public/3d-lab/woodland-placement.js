@@ -7,8 +7,8 @@ export function woodlandPlacement(quality,random){
   const count=counts[layer];
   for(let i=0;i<count;i++){
    const a=(i+layer*.37+.15+random()*.70)/count*Math.PI*2;
-   const radius=[17.4,23.0,33][layer]+random()*[3,5,10][layer];
-   const height=([6.2,4.0,6.4][layer]+random()*[3.4,3.1,4.6][layer])*(i%5===1?1.13:1);
+   const gap=Math.pow(Math.max(0,Math.sin(a)),10);const radius=[17.4,23.0,33][layer]+random()*[3,5,10][layer]+gap*[5.5,3.0,1.2][layer];
+   const height=([6.2,4.0,6.4][layer]+random()*[3.4,3.1,4.6][layer])*(i%5===1?1.13:1)*(1-.35*gap);
    out.push({x:Math.cos(a)*radius,z:Math.sin(a)*radius*.92,height,layer,index:out.length});
   }
  }
