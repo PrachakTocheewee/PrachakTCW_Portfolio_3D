@@ -4,12 +4,12 @@ import './Garden3DExperience.css';
 // Mount WebGL only when explicitly requested. Removing the frame destroys its
 // browsing context, including the garden's animation and audio. Portfolio
 // content, scroll position and interactive research remain mounted underneath.
-export function Garden3DExperience({onClose}){
+export function Garden3DExperience({onClose,openerRef}){
  const dialogRef=useRef(null),frameRef=useRef(null),backRef=useRef(null),closeRef=useRef(onClose);
  closeRef.current=onClose;
  useLayoutEffect(()=>{
   const dialog=dialogRef.current,frame=frameRef.current;
-  const opener=document.activeElement,body=document.body,root=document.documentElement;
+  const opener=openerRef.current,body=document.body,root=document.documentElement;
   const previousOverflow=body.style.overflow,previousRootOverflow=root.style.overflow;
   const previousExperience=root.dataset.experience;
   const exit=()=>closeRef.current();
@@ -26,7 +26,7 @@ export function Garden3DExperience({onClose}){
    if(previousExperience===undefined)delete root.dataset.experience;else root.dataset.experience=previousExperience;
    if(opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true});
   };
- },[]);
+ },[openerRef]);
  return <dialog ref={dialogRef} className="garden3d-experience" aria-labelledby="garden3d-title">
   <header className="garden3d-toolbar">
    <div className="garden3d-mode"><span className="garden3d-kicker">PT. / EXPERIENCE</span><h2 id="garden3d-title">Enchanted Garden 3D</h2></div>
