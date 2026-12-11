@@ -6,7 +6,7 @@ import {cascadeTiers,cascadePoint} from './cascade-profile.js';
 import {buildCascadeCliff} from './cascade-cliff.js';
 import {photoMaterial} from './photo-materials.js';
 import {koiVariants,koiOrbit} from './koi-variants.js';
-import {dragonPose,dragonVertex,dragonFlight,koiSwimSway,koiTailYaw,chooseDragonIndex} from './dragon-morph.js';
+import {dragonPose,dragonVertex,dragonFlight,dragonSpineTangent,koiSwimSway,koiTailYaw,chooseDragonIndex} from './dragon-morph.js';
 import {createDragonFeatures} from './dragon-features.js';
 import {createDragonAppendages,createEmergenceSplash} from './dragon-appendages.js';
 // Layered cascades, foamy impact and ripples, using the same pond coordinate system.
@@ -178,8 +178,8 @@ export function buildKoiSchool(parent,p,quality){
     tail.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),tangent);
    }else{tail.rotation.set(0,koiTailYaw(t,phase),0);}
    fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});
-   if(pose)features.group.position.set(...dragonVertex(.38,.035,koiSwimSway(.38,t,phase),pose,t));
-   features.update(t,pose?.details||0);appendages.update(t,encounter?.index===i?t-encounter.start:0,pose);
+   if(pose){features.group.position.set(...dragonVertex(.38,.035,koiSwimSway(.38,t,phase),pose,t));features.group.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(...dragonSpineTangent(.38,pose,t,phase)));}
+   features.update(t,pose?.details||0);appendages.update(t,encounter?.index===i?t-encounter.start:0,pose,phase);
   }
  }
  function triggerDragon(t,selection=null){

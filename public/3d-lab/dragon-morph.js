@@ -23,6 +23,15 @@ export function dragonVertex(x,y,z,pose,time){
   y*taper+1.85*(.05+.95*u*u)*pose.rise+Math.sin(wave)*bend*.23+secondary,
   z*taper+Math.sin(wave+Math.PI/2)*bend*.48+secondary*.7];
 }
+// Tangents attach the head, legs and tail to the same deforming centerline.
+// A one-sided derivative at the endpoints prevents clamping from flattening
+// the emergence angle of the head or the trailing end of the tail.
+export function dragonSpineTangent(x,pose,time,phase=0){
+ const lo=Math.max(-.44,Math.min(.43,x)-.006),hi=Math.min(.43,Math.max(-.44,x)+.006);
+ const a=dragonVertex(lo,0,koiSwimSway(lo,time,phase),pose,time),b=dragonVertex(hi,0,koiSwimSway(hi,time,phase),pose,time);
+ const d=b.map((v,i)=>v-a[i]),length=Math.hypot(...d);
+ return length>1e-9?d.map(v=>v/length):[1,0,0];
+}
 export function dragonFlight(pose,angle){
  return {x:Math.cos(angle)*12*pose.flight,y:15*pose.flight,z:Math.sin(angle)*12*pose.flight};
 }

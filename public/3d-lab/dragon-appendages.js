@@ -1,11 +1,12 @@
 import * as T from 'three';
-import {dragonVertex,dragonAppendagePose} from './dragon-morph.js';
+import {dragonVertex,dragonAppendagePose,dragonSpineTangent,koiSwimSway} from './dragon-morph.js';
+import {plumeGeometry} from './dragon-plume.js';
 import {dragonProfiles} from './koi-variants.js';
 export function createDragonAppendages(color,index){
  const root=new T.Group();root.name='Dragon legs and tail plume';root.visible=false;
  const profile=dragonProfiles[index],skin=new T.MeshStandardMaterial({color,roughness:.56}),claw=new T.MeshStandardMaterial({color:0xf4e0ae,roughness:.46});
  const sphere=new T.SphereGeometry(1,10,8),cone=new T.ConeGeometry(.019,.095,7);
- const tuftGeo=new T.ConeGeometry(.032,.23,6);
+ const tuftGeo=[plumeGeometry(.26,.032,.09,1),plumeGeometry(.26,.032,.09,-1)];const X=new T.Vector3(1,0,0),axis=new T.Vector3();
  const legs=[],tufts=[];
  function ellipsoid(parent,material,x,y,z,sx,sy,sz){const m=new T.Mesh(sphere,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m}
  for(const x of [.12,-.22])for(const side of [-1,1]){
@@ -20,20 +21,22 @@ export function createDragonAppendages(color,index){
   legs.push({joint,elbow,x,side});
  }
  const tail=new T.Group();root.add(tail);
- for(let i=0;i<9;i++){const m=new T.Mesh(tuftGeo,skin);m.position.set(-.08-i*.033,Math.sin(i*1.4)*.045,Math.cos(i*2.4)*.065);m.scale.set(.7,profile.mane*(1.25-i*.06),.7);tail.add(m);tufts.push(m)}
- function update(t,age,pose){
+ for(let i=0;i<13;i++){const m=new T.Mesh(tuftGeo[i%2],skin),s=profile.mane*(1.15-i*.037);m.position.set(-.015-i*.019,Math.sin(i*1.4)*.037,Math.cos(i*2.4)*.052);m.scale.set(s,s*.9,s);tail.add(m);tufts.push(m)}
+ function update(t,age,pose,phase=0){
   root.visible=!!pose&&pose.details>.001;if(!root.visible)return;
   const a=dragonAppendagePose(age);
   for(const {joint,elbow,x,side} of legs){
    joint.visible=a.legs>.001;const scale=Math.max(.001,a.legs);joint.scale.setScalar(scale);
-   joint.position.set(...dragonVertex(x,-.07,side*.10,pose,t));
-   joint.rotation.z=.17*Math.sin(t*2+x*7)-.25;
-   joint.rotation.x=side*(.16+.23*Math.sin(t*2.4+x*9));
+   joint.position.set(...dragonVertex(x,-.07,side*.10+koiSwimSway(x,t,phase),pose,t));
+   joint.quaternion.setFromUnitVectors(X,axis.set(...dragonSpineTangent(x,pose,t,phase)));
+   joint.rotateZ(.17*Math.sin(t*2+x*7)-.25);
+   joint.rotateX(side*(.16+.23*Math.sin(t*2.4+x*9)));
    elbow.rotation.z=.45+.23*Math.sin(t*2.4+x*9+side*.6);
   }
   tail.visible=a.tail>.001;tail.scale.setScalar(Math.max(.001,a.tail));
-  tail.position.set(...dragonVertex(-.44,0,0,pose,t));
-  for(let i=0;i<tufts.length;i++){tufts[i].rotation.z=1.5+.22*Math.sin(t*4-i*.55);tufts[i].rotation.x=.4*Math.sin(t*3-i*.4);}
+  tail.position.set(...dragonVertex(-.44,0,koiSwimSway(-.44,t,phase),pose,t));
+  tail.quaternion.setFromUnitVectors(X,axis.set(...dragonSpineTangent(-.44,pose,t,phase)));
+  for(let i=0;i<tufts.length;i++){tufts[i].rotation.z=.18*Math.sin(t*4-i*.47);tufts[i].rotation.x=.42*Math.sin(t*3-i*.4);tufts[i].rotation.y=.22*Math.sin(t*3.2-i*.36);}
  }
  return {root,update};
 }
