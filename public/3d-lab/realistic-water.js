@@ -77,11 +77,11 @@ transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShad
  }
  moss.instanceMatrix.needsUpdate=true;moss.instanceColor.needsUpdate=true;moss.receiveShadow=true;group.add(moss);
  // Natural forest source: a meandering shallow runnel continuous with the crest.
- const streamGeo=new T.PlaneGeometry(1,1,quality==='High'?32:20,quality==='High'?112:64),streamPos=streamGeo.attributes.position,streamUV=streamGeo.attributes.uv,streamFlow=new Float32Array(streamPos.count*2);
+ const streamGeo=new T.PlaneGeometry(1,1,quality==='High'?32:20,quality==='High'?240:144),streamPos=streamGeo.attributes.position,streamUV=streamGeo.attributes.uv,streamFlow=new Float32Array(streamPos.count*2);
  for(let i=0;i<streamPos.count;i++){const u=streamUV.getX(i),v=1-streamUV.getY(i);streamPos.setXYZ(i,...forestStreamPoint(x,z,u,v));streamFlow[i*2]=u;streamFlow[i*2+1]=v-1;}
  streamGeo.setAttribute('cascadeUV',new T.BufferAttribute(streamFlow,2));streamGeo.computeVertexNormals();const riverMat=new T.MeshPhysicalMaterial({color:0xe9eee7,roughness:.16,metalness:0,transparent:true,opacity:.32,side:T.DoubleSide,depthWrite:false});riverMat.onBeforeCompile=waterMat.onBeforeCompile;riverMat.customProgramCacheKey=()=>'forest-river-current-v1';const stream=new T.Mesh(streamGeo,riverMat);stream.name='Natural river flowing into waterfall';stream.renderOrder=5;group.add(stream);
  const streamBed=streamGeo.clone(),bedPos=streamBed.attributes.position;for(let i=0;i<bedPos.count;i++)bedPos.setY(i,bedPos.getY(i)-.19);streamBed.computeVertexNormals();const bedMesh=new T.Mesh(streamBed,shelfMat);bedMesh.name='Eroded headwater rock channel';bedMesh.receiveShadow=true;group.add(bedMesh);
- for(let j=0;j<32;j++){const v=(j+.35)/32;for(const side of [-1,1]){if(rnd()<.32)continue;const q=forestStreamPoint(x,z,side===1?1:0,v);rock(q[0]+(rnd()-.5)*.9,q[1]-.13,q[2]+side*(.12+rnd()*.40),.28+rnd()*.65,.16+rnd()*.32,.30+rnd()*.40)}}
+ for(let j=0;j<72;j++){const v=(j+.35)/72;for(const side of [-1,1]){if(rnd()<.32)continue;const q=forestStreamPoint(x,z,side===1?1:0,v);rock(q[0]+(rnd()-.5)*.9,q[1]-.13,q[2]+side*(.12+rnd()*.40),.28+rnd()*.65,.16+rnd()*.32,.30+rnd()*.40)}}
  // Build the curved cascade bed once. Small flowing displacements run on the GPU.
  // Broad mossy boulders split the flow, not a straight manufactured spillway.
  const boulderGeo=weatheredStoneGeometry(7,quality==='High'?3:2),bp=boulderGeo.attributes.position,bc=[];

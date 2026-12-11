@@ -4,7 +4,7 @@ import {encodeWaterNormal} from './water-normal.js';
 import {meadowProfile} from './meadow-field.js';
 import {pondBedY} from './forest-water-profile.js';
 import {gardenSurfaceHeight} from './garden-surface-profile.js';
-import {woodlandPlacement,understoryPlacement} from './woodland-placement.js';
+import {woodlandPlacement,understoryPlacement,forestOpenSpace} from './woodland-placement.js';
 import {applyLeafTransmission} from './leaf-transmission.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const O=new T.Object3D();
@@ -123,7 +123,7 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
   const start=origin.clone(),mid=origin.clone().add(lean.clone().multiplyScalar(.28)).add(V(0,h*.46,0)),top=origin.clone().add(lean).add(V(0,h*.91,0));
   const radius=h*(.027+rand()*.013),barkColor=index%species.length===6?0xf2e8d8:[0xffffff,0xc5b9a4,0xddd0ba,0xbaa88d][index%4];
   addLimb(start,mid,radius,barkColor);addLimb(mid,top,radius*.66,barkColor);
-  const speciesId=index%species.length,sp=species[speciesId],tierCount=near?11:7,leafCount=near?(quality==='High'?180:quality==='Medium'?105:55):(quality==='High'?65:quality==='Medium'?38:24),out=(near?nearLeaves:farLeaves)[speciesId];
+  const speciesId=index%species.length,sp=species[speciesId],tierCount=near?11:7,leafCount=near?(quality==='High'?180:quality==='Medium'?105:55):(quality==='High'?48:quality==='Medium'?29:18),out=(near?nearLeaves:farLeaves)[speciesId];
   for(let k=0;k<tierCount;k++){
    const t=k/(tierCount-1),az=k*2.39996+index*.63+rand()*.28;
    const node=origin.clone().lerp(top,sp.base+(1-sp.base)*t*.92);
@@ -133,7 +133,7 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
    for(let j=0;j<3;j++){
     const a=az+(j-1)*.78,tip=elbow.clone().add(V(Math.cos(a)*spread*.65,h*(speciesId===5?-.095-rand()*.05:.06+rand()*.085),Math.sin(a)*spread*.65));
     addLimb(elbow,tip,radius*.11,barkColor);
-    const clumpRadius=h*(near?.135:.17)*(1-.30*t),n=Math.ceil(leafCount/3);
+    const clumpRadius=h*(near?.155:.19)*(1-.30*t),n=Math.ceil(leafCount/3);
     for(let l=0;l<n;l++){
      const v=rand()*2-1,phi=rand()*Math.PI*2,rr=Math.cbrt(rand())*clumpRadius,hor=Math.sqrt(Math.max(0,1-v*v))*rr;
      const center=elbow.clone().lerp(tip,.54+rand()*.45),px=center.x+Math.cos(phi)*hor,py=center.y+v*rr*.72,pz=center.z+Math.sin(phi)*hor;
@@ -145,11 +145,11 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  }
  // Three overlapping depth layers: large perimeter trees, shorter
  // intermediate crowns, and a distant canopy. Only the first casts shadows.
- const placement=woodlandPlacement(quality,rand).filter(t=>!excludePath(t.x,t.z));
+ const placement=woodlandPlacement(quality,rand).filter(t=>!excludePath(t.x,t.z)&&!forestOpenSpace(t.x,t.z,p));
  for(const t of placement)woodlandTree(t.x,t.z,t.height,t.layer===0,t.index);
  const understory=[],understoryBranches=[];
  for(const t of understoryPlacement(quality,rand)){
-  if(excludePath(t.x,t.z))continue;
+  if(excludePath(t.x,t.z)||forestOpenSpace(t.x,t.z,p))continue;
   const y=groundY(t.x,t.z),base=V(t.x,y-.025,t.z);
   for(let j=0;j<6;j++){
    const az=j*2.399963,tip=base.clone().add(V(Math.cos(az)*t.radius*.68,t.height*(.45+.45*rand()),Math.sin(az)*t.radius*.68));
@@ -168,8 +168,8 @@ export function landscapeDetail(parent,p,quality,excludePath=(x,z)=>false){
  parent.userData.woodlandTreeCount=placement.length;
  // A small curved lanceolate leaf with a raised midrib; instanced for low draw-call cost.
  // Add irregular grass along the woodland transition, in one additional batch.
- const edgeGrass=[];const edgeCount=quality==='Low'?250:quality==='High'?1500:800;
- for(let i=0;i<edgeCount;i++){const theta=rand()*Math.PI*2,r=1.0+rand()*.30,x=Math.cos(theta)*15*r,z=Math.sin(theta)*14*r;if(Math.max(Math.abs(x)/15,Math.abs(z)/14)<.91||excludePath(x,z))continue;const h=(.14+rand()*.25)*(.7+.5*meadowProfile(x,z).moisture);for(let k=0;k<2;k++){const px=x+(rand()-.5)*.16,pz=z+(rand()-.5)*.16;edgeGrass.push({p:[px,gardenSurfaceHeight(px,pz,p)-.01,pz],s:[h*.65,h,h],r:[(rand()-.5)*.4,rand()*6.28,0],c:leafColors[i%5]});}}
+ const edgeGrass=[];const edgeCount=quality==='Low'?540:quality==='High'?2600:1500;
+ for(let i=0;i<edgeCount;i++){const theta=rand()*Math.PI*2,r=.85+rand()*2.6,x=Math.cos(theta)*15*r,z=Math.sin(theta)*14*r;if(Math.max(Math.abs(x)/15,Math.abs(z)/14)<.78||excludePath(x,z)||!isLand(x,z,p,.5))continue;const h=(.14+rand()*.25)*(.7+.5*meadowProfile(x,z).moisture);for(let k=0;k<2;k++){const px=x+(rand()-.5)*.16,pz=z+(rand()-.5)*.16;edgeGrass.push({p:[px,gardenSurfaceHeight(px,pz,p)-.01,pz],s:[h*.65,h,h],r:[(rand()-.5)*.4,rand()*6.28,0],c:leafColors[i%5]});}}
  if(edgeGrass.length){const border=instance(new T.ShapeGeometry(reedShape,4),foliageMat,edgeGrass,parent,false);border.name='Woodland transition grass';border.userData.seasonFoliage='meadow';}
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.25,.24,.035,-.34,.55,.015,-.21,.82,-.045,0,1,-.12,.21,.82,-.045,.34,.55,.015,.25,.24,.035,0,.47,.12],3));leafGeo.setIndex([0,1,8,1,2,8,2,3,8,3,4,8,4,5,8,5,6,8,6,7,8,7,0,8]);leafGeo.computeVertexNormals();
  const leafMat=applyLeafTransmission(new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:.79,emissive:0x17200d,emissiveIntensity:.025}),'woodland');

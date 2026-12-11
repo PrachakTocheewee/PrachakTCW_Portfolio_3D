@@ -6,8 +6,8 @@ import {weatheredStoneGeometry} from './weathered-stones.js';
 export function buildForestDiscoveries(parent,p,quality,exclude=()=>false){
  const group=new T.Group();group.name='Natural forest floor discoveries';parent.add(group);
  let seed=6671;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};const o=new T.Object3D(),logs=[],rocks=[],caps=[],stems=[],ferns=[];
- const count=quality==='Low'?18:quality==='High'?48:32;
- for(let i=0;i<count;i++){const a=i*2.39996,r=13+rnd()*8,x=Math.cos(a)*r,z=Math.sin(a)*r*.83;if(pondRadius(x,z,p)<1.2||inHeadwater(x,z,p,1)||exclude(x,z))continue;const y=gardenSurfaceHeight(x,z,p);if(i%5===0)logs.push([x,y+.20,z,.20+rnd()*.12,1.7+rnd()*1.5,.20+rnd()*.12,Math.PI/2,a,0x78644b]);rocks.push([x+.35,y+.18,z-.28,.45+rnd()*.75,.30+rnd()*.38,.45+rnd()*.65,0,a,0x667651]);
+ const count=quality==='Low'?50:quality==='High'?150:100;
+ for(let i=0;i<count;i++){const a=i*2.39996,r=11.5+rnd()*43,x=Math.cos(a)*r,z=Math.sin(a)*r*.88;if(pondRadius(x,z,p)<1.2||inHeadwater(x,z,p,1)||exclude(x,z))continue;const y=gardenSurfaceHeight(x,z,p);if(i%4===0)logs.push([x,y+.20,z,.20+rnd()*.12,1.7+rnd()*1.5,.20+rnd()*.12,Math.PI/2,a,0x78644b]);rocks.push([x+.35,y+.18,z-.28,.45+rnd()*.75,.30+rnd()*.38,.45+rnd()*.65,0,a,0x667651]);
  for(let j=0;j<5;j++){const b=j*2.39996,dx=x+Math.cos(b)*.48,dz=z+Math.sin(b)*.48,dy=gardenSurfaceHeight(dx,dz,p),h=.32+rnd()*.37;ferns.push([dx,dy+.03,dz,h,h,h,.45,b,0x548345]);if(i%3===0){const h=.12+rnd()*.17;stems.push([dx,dy+h*.5,dz,.033,h,.033,0,b,0xd9c3a0]);caps.push([dx,dy+h,dz,.12,.045,.12,0,b,[0xa77a45,0xc59c65,0xe4c7a0][i%3]])}}
  }
  function batch(name,geo,items){const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color:0xffffff,roughness:.88,side:T.DoubleSide}),items.length);m.name=name;items.forEach(([x,y,z,sx,sy,sz,rx,ry,c],i)=>{o.position.set(x,y,z);o.rotation.set(rx,ry,0);o.scale.set(sx,sy,sz);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,new T.Color(c))});m.instanceMatrix.needsUpdate=true;m.receiveShadow=true;m.castShadow=quality==='High';group.add(m)}

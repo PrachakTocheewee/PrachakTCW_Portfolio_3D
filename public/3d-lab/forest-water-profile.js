@@ -14,11 +14,11 @@ export function koiDepthY(x,z,p,i,t,phase=0){
  const desired=.34+(i%4)*.29+.13*Math.sin(t*(.32+i*.025)+phase);
  return WATER_LEVEL-Math.max(.18,Math.min(desired,pondDepth(x,z,p)-.32))
 }
-// Upstream river follows a carved valley. 18 m reach, variable width and gradual gradient.
-export const RIVER_LENGTH=18;
+// Upstream river follows a carved valley. 54 m reach, variable width and gradual gradient.
+export const RIVER_LENGTH=54;
 export function riverSection(x,z,v){
  const t=Math.max(0,Math.min(1,v)),s=1-t;
- return {x:x-1.1-RIVER_LENGTH*s,z:z+3.1*Math.sin(s*Math.PI*1.7)*Math.sin(s*Math.PI*.5),y:1.86+1.24*s+.12*Math.sin(Math.PI*s),width:1.88+2.7*smooth(0,.55,s)+.5*Math.sin(s*8)*s};
+ return {x:x-1.1-RIVER_LENGTH*s,z:z+(3.1*Math.sin(s*Math.PI*1.7)*Math.sin(s*Math.PI*.5)+4.5*Math.sin(s*Math.PI*4)*s*(1-s)),y:1.86+1.24*s+.12*Math.sin(Math.PI*s),width:1.88+2.7*smooth(0,.55,s)+.5*Math.sin(s*8)*s};
 }
 // The meandering headwater is continuous with the original waterfall crest.
 export function forestStreamPoint(x,z,u,v){
