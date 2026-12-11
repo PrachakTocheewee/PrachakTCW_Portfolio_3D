@@ -22,3 +22,25 @@ export function createShadowBudget(){
   dirty=false;last=now;return true;
  }};
 }
+
+// Reuse both planar textures while their projection is still valid. Count
+// frames so a slow device also gets frames without either nested scene pass.
+export function createPondCaptureBudget(quality){
+ const stride=quality==='Low'?3:quality==='Medium'?2:1;
+ let framesUntilCapture=0;
+ let previousProjection,previousTransform;
+ const changed=(previous,current)=>!previous||current.some((value,index)=>Math.abs(value-previous[index])>1e-4);
+ return {
+  invalidate(){framesUntilCapture=0;},
+  consume(projection,transform,force=false){
+   if(!force&&framesUntilCapture>0&&!changed(previousProjection,projection)&&!changed(previousTransform,transform)){
+    framesUntilCapture--;
+    return false;
+   }
+   previousProjection=projection.slice();
+   previousTransform=transform.slice();
+   framesUntilCapture=stride-1;
+   return true;
+  }
+ };
+}

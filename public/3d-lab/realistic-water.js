@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {withExistingShadows} from './water-render-budget.js';
+import {createPondCaptureBudget,withExistingShadows} from './water-render-budget.js';
 import {encodeWaterNormal,tuneWaterFragment} from './water-normal.js';
 import {weatheredStoneGeometry} from './weathered-stones.js';
 import {cascadeTiers,cascadePoint} from './cascade-profile.js';
@@ -224,15 +224,28 @@ export async function buildPondSurface(parent,p,quality){
  const targets=new Set();
  const surface=new Water(geometry,{color:0xffffff,scale:1.65,flowDirection:new T.Vector2(.8,.35),flowSpeed:.018,reflectivity:.02,textureWidth:size,textureHeight:size,normalMap0:maps[0],normalMap1:maps[1]});
  const originalRender=surface.onBeforeRender;
- surface.onBeforeRender=function(renderer,...args){
+ const captureBudget=createPondCaptureBudget(quality);
+ const flow=surface.material.uniforms.config.value;
+ let seconds=0, captures=0, forceCapture=false;
+ function applyFlow(){
+  const cycle=flow.z*2;
+  flow.x=(seconds*.018)%cycle;
+  flow.y=(flow.x+flow.z)%cycle;
+ }
+ surface.onBeforeRender=function(renderer,scene,camera,...args){
+  if(!captureBudget.consume(camera.projectionMatrix.elements,camera.matrixWorld.elements,forceCapture)){
+   applyFlow();
+   return;
+  }
+  captures++;
   const originalSet=renderer.setRenderTarget;
   const previous=renderer.getRenderTarget();
   renderer.setRenderTarget=function(target,...rest){
    if(target&&target!==previous&&(target.texture===surface.material.uniforms.tReflectionMap.value||target.texture===surface.material.uniforms.tRefractionMap.value))targets.add(target);
    return originalSet.call(this,target,...rest);
   };
-  try{return withExistingShadows(renderer,()=>originalRender.call(this,renderer,...args));}
-  finally{renderer.setRenderTarget=originalSet;}
+  try{return withExistingShadows(renderer,()=>originalRender.call(this,renderer,scene,camera,...args));}
+  finally{renderer.setRenderTarget=originalSet;applyFlow();}
  };
  // Water2 is opaque in the main pass but samples the submerged scene in its
  // refraction pass. Keep grazing-angle reflection while limiting distortion.
@@ -269,6 +282,6 @@ export async function buildPondSurface(parent,p,quality){
  float cell(vec2 q){vec2 b=floor(q),f=fract(q);float a=8.,c=8.;for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 h=fract(sin(vec2(dot(b+g,vec2(127.1,311.7)),dot(b+g,vec2(269.5,183.3))))*43758.5453);vec2 r=g+.5+.34*sin(clock*.7+6.283*h)-f;float d=dot(r,r);if(d<a){c=a;a=d;}else{c=min(c,d);}}}return 1.-smoothstep(.015,.15,c-a);}
  void main(){float v=cell(pos*3.4+vec2(clock*.06,0.));float w=cell(pos*4.7+vec2(0.,-clock*.04));gl_FragColor=vec4(.79,.91,1.0,strength*(v*.7+w*.3));}`});
  const caustics=new T.Mesh(causticGeo,causticMat);caustics.name='Animated pond floor caustics';caustics.rotation.x=-Math.PI/2;caustics.position.set(p[0],-.615,p[1]);parent.add(caustics);
- function update(t,night=false){uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xe0e9f2:0xf4faf8);}
- return {surface,caustics,update,dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
+ function update(t,night=false,dragonActive=false){seconds=t;forceCapture=dragonActive;uniforms.clock.value=t;uniforms.strength.value=night?.004:.018;surface.material.uniforms.color.value.set(night?0xe0e9f2:0xf4faf8);}
+ return {surface,caustics,update,invalidateCapture:captureBudget.invalidate,get captures(){return captures;},dispose(){surface.removeFromParent();caustics.removeFromParent();bed.removeFromParent();pebbles.dispose();pebbleGeo.dispose();pebbleMat.dispose();geometry.dispose();surface.material.dispose();targets.forEach(target=>target.dispose());targets.clear();maps.forEach(m=>m.dispose());causticGeo.dispose();causticMat.dispose();}};
 }
