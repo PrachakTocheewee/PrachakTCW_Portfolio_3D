@@ -36,20 +36,27 @@ export function buildCascade(parent,x,z,quality,stone){
  // itself is no longer a stack of intersecting oval rocks.
  for(const t of tiers)for(const side of [-1,1])rock(t.x-.19,t.y-.23,t.z+side*(t.w*.60+.10),.40+rnd()*.18,.29+rnd()*.16,.30+rnd()*.18);
  for(let j=0;j<4;j++)rock(x+.31+j*.18,-.34,z+(j%2?-.63:.63),.40,.19,.30);
- const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xcbe5e0,roughness:.26,metalness:0,transparent:true,opacity:.56,side:T.DoubleSide,depthWrite:false});
+ const time={value:0},waterMat=new T.MeshPhysicalMaterial({color:0xb7d7cf,roughness:.22,metalness:0,transparent:true,opacity:.72,side:T.DoubleSide,depthWrite:false});
  waterMat.onBeforeCompile=shader=>{shader.uniforms.flowTime=time;shader.vertexShader='varying vec2 flowUV; uniform float flowTime; attribute vec2 cascadeUV;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 flowUV=cascadeUV;
 float u=cascadeUV.x,v=cascadeUV.y,edge=sin(u*3.14159265);
-transformed.x+=.025*sin(u*28.+v*9.-flowTime*3.)*edge;
-transformed.y+=.012*sin(u*34.+v*14.-flowTime*8.)*edge*sin(3.14159265*v);
-transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='varying vec2 flowUV; uniform float flowTime;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- float f=sin(flowUV.x*96.0+sin(flowUV.y*17.0-flowTime*8.0)*1.7);
- float detail=sin(flowUV.x*217.0+flowUV.y*23.0-flowTime*16.0);
- float surge=.5+.5*sin(flowUV.y*18.-flowTime*9.+sin(flowUV.x*23.)*2.);
- float streak=smoothstep(.38,.96,f*.65+detail*.35)*(.35+.65*surge);
- float impact=smoothstep(.72,1.,flowUV.y)*(.5+.5*sin(flowUV.x*79.-flowTime*7.));
- diffuseColor.rgb=mix(diffuseColor.rgb*.76,vec3(.94,.97,.99),clamp(streak*.55+impact*.35,0.,1.));
- diffuseColor.a*=.62+.38*max(streak,impact);`)};
+float seam=pow(abs(sin(3.14159265*v)),1.2);
+transformed.x+=.014*sin(u*28.+v*9.-flowTime*3.)*edge*seam;
+transformed.y+=.010*sin(u*34.+v*14.-flowTime*8.)*edge*seam;
+transformed.z+=.013*sin(v*9.+u*21.-flowTime*7.)*edge*seam;`);shader.fragmentShader='varying vec2 flowUV; uniform float flowTime;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ float u=flowUV.x,v=flowUV.y,t=flowTime;
+ // Mixed spatial frequencies break up repeating stripes into clear runnels and aerated threads.
+ float drift=v-t*.85;
+ float warp=.74*sin(u*19.+drift*11.)+.46*sin(u*53.-drift*19.);
+ float channel=sin(u*73.+warp)+.48*sin(u*137.+drift*8.3);
+ float turbulence=.55*sin(u*181.+drift*47.)+.45*sin(u*263.-drift*31.);
+ float aeration=smoothstep(.55,1.4,channel)*smoothstep(-.55,.65,turbulence);
+ float pulse=.5+.5*sin(drift*23.+sin(u*38.)*2.);
+ float impact=pow(abs(sin(3.14159265*v)),2.)*smoothstep(.58,.96,fract(v))*(.45+.55*pulse);
+ float whitewater=clamp(aeration*.78+impact*.72,0.,1.);
+ float edge=smoothstep(0.,.07,u)*smoothstep(0.,.07,1.-u);
+ diffuseColor.rgb=mix(diffuseColor.rgb*.66,vec3(.96,.99,1.),whitewater);
+ diffuseColor.a*=edge*mix(.42,1.,whitewater);`)};
  // Wet, moss-covered irregular rocks flank the cascade without changing its flow corridor.
  const mossGeo=new T.IcosahedronGeometry(1,1);
  const mossMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
@@ -66,9 +73,9 @@ transformed.z+=.025*sin(v*9.+u*21.-flowTime*7.)*edge;`);shader.fragmentShader='v
  }
  moss.instanceMatrix.needsUpdate=true;moss.instanceColor.needsUpdate=true;moss.receiveShadow=true;group.add(moss);
  // Build the curved cascade bed once. Small flowing displacements run on the GPU.
- const surfaces=[];for(const t of tiers){
+ const surfaces=[];for(const [tier,t] of tiers.entries()){
   const g=new T.PlaneGeometry(1,1,quality==='Low'?18:quality==='High'?56:36,quality==='High'?48:24),a=g.attributes.position,uv=g.attributes.uv,flow=new Float32Array(a.count*2);
-  for(let i=0;i<a.count;i++){const u=uv.getX(i),v=1-uv.getY(i);flow[i*2]=u;flow[i*2+1]=v;a.setXYZ(i,...cascadePoint(t,u,v));}
+  for(let i=0;i<a.count;i++){const u=uv.getX(i),v=1-uv.getY(i);flow[i*2]=u;flow[i*2+1]=tier+v;a.setXYZ(i,...cascadePoint(t,u,v));}
   g.setAttribute('cascadeUV',new T.BufferAttribute(flow,2));a.needsUpdate=true;g.computeVertexNormals();
   const mesh=new T.Mesh(g,waterMat);mesh.name='Connected cascade water sheet';mesh.frustumCulled=false;mesh.renderOrder=5;group.add(mesh);surfaces.push(mesh);
  }
