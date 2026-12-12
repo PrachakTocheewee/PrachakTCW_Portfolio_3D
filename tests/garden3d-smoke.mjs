@@ -158,7 +158,7 @@ try{
    await page.locator('#event-kind').selectOption('finaleday');await page.locator('#finale-minute').selectOption('20');await page.locator('#event-preview').click();assert.ok((await page.locator('#finale-chapter').innerText()).includes('20-minute finale'));await page.locator('#event-stop').click();assert.equal(await page.locator('#finale-detail').isVisible(),false);
    phase='dragon controls';await page.locator('#dragon-preview').click();
    assert.equal(await view.getAttribute('data-dragon'),'Kohaku');
-   assert.equal(await view.getAttribute('data-dragon-stage'),'Emerging');
+   assert.equal(await view.getAttribute('data-dragon-stage'),'Swimming to waterfall');
    assert.equal(await page.locator('#motion').innerText(),'Pause','An explicit dragon preview must start playback');
    await view.scrollIntoViewIfNeeded();const initialPreviewTime=Number(await view.getAttribute('data-animation-time'));
    await page.waitForFunction(t=>Number(document.querySelector('#viewport')?.dataset.animationTime)>t+.2,initialPreviewTime,{timeout:120000});

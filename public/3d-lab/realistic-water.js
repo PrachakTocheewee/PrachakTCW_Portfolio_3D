@@ -148,16 +148,7 @@ function koiBodyRadius(u,index){
  return [r*(1+(width-1)*blend),r*.84*(1+(height-1)*blend)];
 }
 // Waterfall gate choreography inspired by the approved 2D encounter.
-const GATE_APPROACH=6,GATE_MORPH=5.2,GATE_CIRCUIT=10,GATE_DEPART=10;
-const GATE_DURATION=GATE_APPROACH+GATE_MORPH+GATE_CIRCUIT+GATE_DEPART;
-const gateClamp=x=>Math.max(0,Math.min(1,x));
-const gateEase=x=>{const v=gateClamp(x);return v*v*(3-2*v)};
-function gateFlight(age){
- const orbit=gateClamp((age-GATE_APPROACH-GATE_MORPH)/GATE_CIRCUIT);
- const depart=gateEase((age-GATE_APPROACH-GATE_MORPH-GATE_CIRCUIT)/GATE_DEPART);
- const a=2*Math.PI*gateEase(orbit);
- return {x:4.3*(1-Math.cos(a))+12*depart,y:2.5*gateEase(orbit*4)+.30*Math.sin(a)**2+11*depart,z:2.6*Math.sin(a)-7*depart};
-}
+import {GATE_APPROACH,GATE_MORPH,GATE_CIRCUIT,GATE_DEPART,GATE_DURATION,gateEase,gateFlight,gateFlightFrame} from './guardian-flight.js';
 function gateSequence(age){
  const morph=Math.max(0,age-GATE_APPROACH),fly=age-GATE_APPROACH-GATE_MORPH;
  const base=dragonPose(Math.min(GATE_MORPH,morph));
@@ -234,7 +225,7 @@ export function buildKoiSchool(parent,p,quality){
   for(let i=0;i<fish.length;i++){
    const {g,geo,rest,tail,fins,attachments,features,appendages,phase,radiusX,radiusZ}=fish[i],rx=p[2]*radiusX*.82,rz=p[3]*radiusZ*.82,route=koiSwimRoute(t,i,phase,rx,rz),a=route.angle;
    g.position.set(p[0]+route.x,koiDepthY(p[0]+route.x,p[1]+route.z,p,i,t,phase),p[1]+route.z);
-   g.rotation.y=route.yaw;if(encounter?.index!==i){const pulse=reactionPulse(g,t,-1,4);g.position.y=T.MathUtils.lerp(g.position.y,-.16,pulse*.75);g.rotation.z=.06*pulse*Math.sin(t*4);}
+   g.rotation.set(0,route.yaw,0,'YXZ');if(encounter?.index!==i){const pulse=reactionPulse(g,t,-1,4);g.position.y=T.MathUtils.lerp(g.position.y,-.16,pulse*.75);g.rotation.z=.06*pulse*Math.sin(t*4);}
    const swimTime=t*(.82+.12*Math.sin(phase));
    const age=encounter?.index===i?t-encounter.start:0,seq=encounter?.index===i?gateSequence(age):null,pose=seq?.pose||null,attr=geo.attributes.position;
    g.scale.setScalar(1);
@@ -244,9 +235,9 @@ export function buildKoiSchool(parent,p,quality){
     if(replacement.visible){const a=encounter.replacementGeometry.attributes.position;for(let j=0;j<a.count;j++){const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2];a.setXYZ(j,x,y,z+koiSwimSway(x,t,phase))}a.needsUpdate=true;encounter.replacementGeometry.computeVertexNormals();for(const {o,rest:r} of encounter.attachments)o.position.set(r.x,r.y,r.z+koiSwimSway(r.x,t,phase));encounter.tail.rotation.y=koiTailYaw(t,phase);encounter.fins.forEach(({f,sign})=>{f.rotation.y=sign*(.20+.22*Math.sin(t*3.7+phase));f.rotation.x=.08*Math.sin(t*3.7+phase)});}
     encounter.stage=seq.stage;const gateX=p[0]-p[2]+1.72,gateZ=p[1]-.2,delta=gateFlight(age),blend=seq.approach;
     g.position.x=T.MathUtils.lerp(g.position.x,gateX,blend)+delta.x;g.position.z=T.MathUtils.lerp(g.position.z,gateZ,blend)+delta.z;g.position.y=T.MathUtils.lerp(g.position.y,-.33,blend)+delta.y;
-    const headingBlend=gateEase((age-GATE_APPROACH-GATE_MORPH)/1.5),future=gateFlight(age+.025),past=gateFlight(age-.025),vx=future.x-past.x,vz=future.z-past.z,flyYaw=Math.hypot(vx,vz)>.00001?-Math.atan2(vz,vx):Math.PI;
-    const gateYaw=Math.PI+Math.atan2(Math.sin(flyYaw-Math.PI),Math.cos(flyYaw-Math.PI))*headingBlend;
-    g.rotation.y=route.yaw+Math.atan2(Math.sin(gateYaw-route.yaw),Math.cos(gateYaw-route.yaw))*blend;g.scale.setScalar(Math.max(.001,pose.scale));aura.update(t,age,seq,phase,variants[i][2]);
+    const frame=gateFlightFrame(age),gateYaw=Math.PI+Math.atan2(Math.sin(frame.yaw-Math.PI),Math.cos(frame.yaw-Math.PI))*frame.blend;
+    const yaw=route.yaw+Math.atan2(Math.sin(gateYaw-route.yaw),Math.cos(gateYaw-route.yaw))*blend;
+    g.rotation.set(0,yaw,0,'YXZ');g.rotateZ(frame.pitch);g.rotateX(frame.roll);g.scale.setScalar(Math.max(.001,pose.scale));aura.update(t,age,seq,phase,variants[i][2]);
    }
    for(let j=0;j<attr.count;j++){
     const x=rest[j*3],y=rest[j*3+1],z=rest[j*3+2],sway=koiSwimSway(x,pose?t:swimTime,phase);

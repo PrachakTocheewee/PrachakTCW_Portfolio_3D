@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {gardenSurfaceHeight} from './garden-surface-profile.js';
+import {modelPoints} from './approved-model-placement.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Each build owns its materials, textures and geometries. Never share disposed
 // objects across scene rebuilds or attach a late result to an obsolete scene.
@@ -39,11 +40,11 @@ export async function addApprovedModels(world,{pond,pathClear,quality,isCurrent}
    if(!isCurrent()){release(source);break}
    let count=0;
    source.traverse(o=>{if(o.isMesh)count+=(o.geometry.index?.count||o.geometry.attributes.position?.count||0)/3});
-   if(!count||count+triangles>budget){release(source);continue}
+   if(!count||count+triangles>budget){console.warn('Approved model geometry budget',item.id,count,budget-triangles);release(source);continue}
    const box=new T.Box3().setFromObject(source),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),width=Math.max(size.x,size.z);
    if(!Number.isFinite(width)||width<.0001){release(source);continue}
    const scale=item.width/width;
-   const points=item.points.filter(([x,z])=>((x-pond[0])/(pond[2]+item.width/2))**2+((z-pond[1])/(pond[3]+item.width/2))**2>1&&!pathClear(x,z));
+   const points=modelPoints(item,pond,pathClear);if(!points.length)console.warn('No safe placement for approved model',item.id);
    const limit=Math.min(1,points.length);
    let used=0;
    for(let i=0;i<limit&&triangles+count<=budget;i++){
